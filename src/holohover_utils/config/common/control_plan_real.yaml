@@ -1,12 +1,11 @@
-# holohover_control control_plan on the real hovercraft: overrides of control_plan_config.yaml, loaded after it
-# by air_hockey_real.launch.py. The simulator keeps control_plan_config.yaml's values.
+# Yaw test C1 (2026-11-30): C0 + damp the yaw rate instead of holding a heading.
+# cp over control_plan_real.yaml before a block (see the test instructions).
 /**:
   ros__parameters:
-    # Defence PD retuned for the real loop delay. Identified from the bag air_hockey_real_20261124_133822
-    # (2026-11-24): command -> measured acceleration has ~50-130 ms delay and gain ~0.7-1.3. With the simulator's
-    # gains (kp 43.1/100, kd 8.62/20) the phase margin was ~15 deg in x/y and ~0 in yaw: x/y rang for ~2.5 s
-    # after each shot, and yaw was a bang-bang limit cycle at +-acc_max that took the thrust x/y needed.
-    # These give ~45-50 deg nominal margin (>= 27 deg over that delay/gain range).
     defence:
       kp: [8.0, 8.0, 6.0]      # 1/s^2
       kd: [5.0, 5.0, 4.0]      # 1/s
+    tracker:
+      Q:   [1.0e4, 1.0e4, 0.0, 1.0e2, 1.0e2, 1.0]   # yaw angle weight 0: heading free, rate damped
+      Q_f: [1.0e6, 1.0e6, 0.0, 1.0e4, 1.0e4, 1.0]
+      R:   [0.01, 0.01, 12.0]                        # gentle yaw-rate damping (~2-4 1/s)
