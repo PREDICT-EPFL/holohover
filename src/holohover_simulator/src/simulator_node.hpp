@@ -15,7 +15,6 @@
 #include "holohover_msgs/msg/holohover_state_stamped.hpp"
 #include "holohover_msgs/msg/holohover_control_stamped.hpp"
 #include "holohover_msgs/msg/holohover_trajectory.hpp"
-#include "geometry_msgs/msg/pose2_d.hpp"
 // TODO: [Lyrical] tf2 removed the .h headers (.hpp since Jazzy); keep .h for the Humble Radxas
 #if __has_include(<tf2/LinearMath/Quaternion.hpp>)
 #include <tf2/LinearMath/Quaternion.hpp>

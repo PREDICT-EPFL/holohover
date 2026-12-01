@@ -5,7 +5,6 @@
 #include <cmath>
 
 #include "rclcpp/rclcpp.hpp"
-#include "geometry_msgs/msg/pose2_d.hpp"
 #include "holohover_msgs/msg/holohover_state_stamped.hpp"
 #include "holohover_msgs/msg/holohover_control_stamped.hpp"
 #include "holohover_common/riccati_solver.hpp"

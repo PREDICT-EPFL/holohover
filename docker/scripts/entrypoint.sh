@@ -1,28 +1,27 @@
 #!/bin/bash
 set -e
 
-# Fast DDS super-client profile, so that ros2 CLI tools see every node registered on the discovery server
-if [ -n "${FASTRTPS_DEFAULT_PROFILES_FILE:-}" ] && [ -n "${ROS_DISCOVERY_SERVER:-}" ]; then
-    cat > "$FASTRTPS_DEFAULT_PROFILES_FILE" <<EOF
+# Fast DDS super-client profile, so that ros2 CLI tools see every node registered on the discovery server.
+# Fast DDS 3 (Lyrical) format: the server list holds plain locators (RemoteServer/prefix were removed),
+# and FASTRTPS_DEFAULT_PROFILES_FILE is deprecated in favour of FASTDDS_DEFAULT_PROFILES_FILE.
+PROFILES_FILE=${FASTDDS_DEFAULT_PROFILES_FILE:-${FASTRTPS_DEFAULT_PROFILES_FILE:-}}
+if [ -n "$PROFILES_FILE" ] && [ -n "${ROS_DISCOVERY_SERVER:-}" ]; then
+    cat > "$PROFILES_FILE" <<EOF
 <?xml version="1.0" encoding="UTF-8" ?>
-<dds>
-    <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+<dds xmlns="http://www.eprosima.com">
+    <profiles>
         <participant profile_name="super_client_profile" is_default_profile="true">
             <rtps>
                 <builtin>
                     <discovery_config>
                         <discoveryProtocol>SUPER_CLIENT</discoveryProtocol>
                         <discoveryServersList>
-                            <RemoteServer prefix="44.53.00.5f.45.50.52.4f.53.49.4d.41">
-                                <metatrafficUnicastLocatorList>
-                                    <locator>
-                                        <udpv4>
-                                            <address>${ROS_DISCOVERY_SERVER%:*}</address>
-                                            <port>${ROS_DISCOVERY_SERVER##*:}</port>
-                                        </udpv4>
-                                    </locator>
-                                </metatrafficUnicastLocatorList>
-                            </RemoteServer>
+                            <locator>
+                                <udpv4>
+                                    <address>${ROS_DISCOVERY_SERVER%:*}</address>
+                                    <port>${ROS_DISCOVERY_SERVER##*:}</port>
+                                </udpv4>
+                            </locator>
                         </discoveryServersList>
                     </discovery_config>
                 </builtin>

@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstring>
+#include <string>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -32,6 +33,72 @@ PMW3389DM::~PMW3389DM()
     stop();
 }
 
+#ifdef HOLOHOVER_GPIOD_V2
+// libgpiod 2.x: no global line lookup and no gpiod_line handles, lines are requested from their chip
+
+bool PMW3389DM::request_output(unsigned int offset, const char* consumer, int value)
+{
+    gpiod_line_settings* settings = gpiod_line_settings_new();
+    gpiod_line_config* line_cfg = gpiod_line_config_new();
+    gpiod_request_config* req_cfg = gpiod_request_config_new();
+    if (settings != nullptr && line_cfg != nullptr && req_cfg != nullptr) {
+        gpiod_line_settings_set_direction(settings, GPIOD_LINE_DIRECTION_OUTPUT);
+        gpiod_line_settings_set_output_value(settings, value ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE);
+        gpiod_request_config_set_consumer(req_cfg, consumer);
+        if (gpiod_line_config_add_line_settings(line_cfg, &offset, 1, settings) == 0) {
+            line = gpiod_chip_request_lines(chip, req_cfg, line_cfg);
+        }
+    }
+    gpiod_request_config_free(req_cfg);
+    gpiod_line_config_free(line_cfg);
+    gpiod_line_settings_free(settings);
+    return line != nullptr;
+}
+
+bool PMW3389DM::begin(const char* device, const char* n_reset_line_name)
+{
+    // search the line name on every /dev/gpiochipN (what gpiod_line_find did in v1)
+    for (int i = 0; i < 64; i++) {
+        std::string path = "/dev/gpiochip" + std::to_string(i);
+        if (access(path.c_str(), F_OK) != 0) continue;
+        gpiod_chip* candidate = gpiod_chip_open(path.c_str());
+        if (candidate == nullptr) continue;
+        int offset = gpiod_chip_get_line_offset_from_name(candidate, n_reset_line_name);
+        if (offset >= 0) {
+            chip = candidate;
+            if (!request_output(static_cast<unsigned int>(offset), "pmw3389dm", 1)) {
+                std::cerr << "Failed to reserve n_reset pin" << std::endl;
+                stop();
+                return false;
+            }
+            return begin_common(device);
+        }
+        gpiod_chip_close(candidate);
+    }
+    std::cerr << "Failed to find line: " << n_reset_line_name << std::endl;
+    return false;
+}
+
+bool PMW3389DM::begin(const char* device, const char* n_reset_chipname, unsigned int n_reset_line_offset)
+{
+    std::string path = n_reset_chipname;
+    if (path.find('/') == std::string::npos) path = "/dev/" + path;
+    chip = gpiod_chip_open(path.c_str());
+    if (chip == nullptr) {
+        std::cerr << "Failed to open chip: " << n_reset_chipname << std::endl;
+        return false;
+    }
+    if (!request_output(n_reset_line_offset, "pmw3389dm", 1)) {
+        std::cerr << "Failed to reserve n_reset pin: " << n_reset_line_offset << std::endl;
+        stop();
+        return false;
+    }
+
+    return begin_common(device);
+}
+
+#else
+
 bool PMW3389DM::begin(const char* device, const char* n_reset_line_name)
 {
     line = gpiod_line_find(n_reset_line_name);
@@ -62,9 +129,12 @@ bool PMW3389DM::begin(const char* device, const char* n_reset_chipname, unsigned
     return begin_common(device);
 }
 
+#endif
+
 bool PMW3389DM::begin_common(const char* device)
 {
-    // set n_reset pin to 1 (no reset)
+#ifndef HOLOHOVER_GPIOD_V2
+    // set n_reset pin to 1 (no reset); with libgpiod 2.x the line is already requested as output = 1 in begin()
     if (gpiod_line_request_output(line, "pmw3389dm", 1) < 0) {
         std::cerr << "Failed to reserve n_reset pin" << std::endl;
         gpiod_chip_close(chip);
@@ -72,6 +142,7 @@ bool PMW3389DM::begin_common(const char* device)
         line = nullptr;
         return false;
     }
+#endif
 
     fd = open(device, O_RDWR);
     if (fd == -1) {
@@ -107,7 +178,11 @@ bool PMW3389DM::begin_common(const char* device)
 void PMW3389DM::stop()
 {
     if (line != nullptr) {
+#ifdef HOLOHOVER_GPIOD_V2
+        gpiod_line_request_release(line);
+#else
         gpiod_line_release(line);
+#endif
         line = nullptr;
     }
     if (chip != nullptr) {
@@ -116,6 +191,7 @@ void PMW3389DM::stop()
     }
     if (fd != -1) {
         close(fd);
+        fd = -1;
     }
 }
 

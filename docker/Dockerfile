@@ -23,6 +23,8 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
         libgpiod-dev \
         libmatio-dev \
         libyaml-cpp-dev \
+        pybind11-dev \
+        python3-dev \
         python3-pyqtgraph \
         ros-${ROS_DISTRO}-foxglove-bridge \
         ros-${ROS_DISTRO}-rosbag2-storage-mcap \
@@ -47,18 +49,21 @@ COPY docker/scripts/check_optitrack.py /usr/local/bin/check-optitrack
 RUN chmod +x /usr/local/bin/holohover-entrypoint /usr/local/bin/check-optitrack \
     && echo "source /root/setup.bash" >> /root/.bashrc
 
-# Python packages from pip (numpy stays the apt one)
+# Python packages from pip (numpy stays the apt one, 2.x on Lyrical)
 COPY src/holohover_planner/requirements.txt /tmp/planner_requirements.txt
 RUN apt-get update && apt-get install --no-install-recommends -y python3-pip \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m pip install --no-cache-dir -r /tmp/planner_requirements.txt \
     && rm /tmp/planner_requirements.txt
 
-# Puck identification (holohover_simulator/identification): its own Python (>= 3.11, Humble has 3.10)
-# and the locked packages of its uv.lock, in /opt so the mounted source never gets a root-owned .venv.
-# Run with `identify <command> BAG`, see docker/scripts/identify.
+# Puck identification (holohover_simulator/identification): the locked packages of its uv.lock in a venv
+# in /opt, so the mounted source never gets a root-owned .venv. Run with `identify <command> BAG`,
+# see docker/scripts/identify.
+# Lyrical (Ubuntu 26.04) has Python 3.14, which meets requires-python (>= 3.11) and has wheels for every
+# locked package: use it instead of the 3.12 of .python-version (no interpreter download, no second Python).
 ARG UV_VERSION=0.8.22
-ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python \
+ENV UV_PYTHON=/usr/bin/python3 \
+    UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/identification-venv
 COPY src/holohover_simulator/identification/pyproject.toml src/holohover_simulator/identification/uv.lock /tmp/identification/
 RUN pip install --no-cache-dir uv==${UV_VERSION} \

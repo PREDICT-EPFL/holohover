@@ -37,7 +37,7 @@ message(STATUS "Building ${CMAKE_BUILD_TYPE}")
 add_executable(control_lqr src/control_lqr_node.cpp)
 # TODO: [Lyrical] ament_target_dependencies() was removed in Lyrical, replaced by target_link_libraries()
 # with the dependencies' CMake targets (pkg::pkg, ${msg_pkg_TARGETS})
-target_link_libraries(control_lqr rclcpp::rclcpp ${geometry_msgs_TARGETS} ${holohover_msgs_TARGETS} holohover_common::holohover_common)
+target_link_libraries(control_lqr rclcpp::rclcpp ament_index_cpp::ament_index_cpp ${geometry_msgs_TARGETS} ${holohover_msgs_TARGETS} holohover_common::holohover_common)
 target_link_libraries(control_lqr yaml-cpp)
 
 # add_executable(control_signal src/control_signal_node.cpp)

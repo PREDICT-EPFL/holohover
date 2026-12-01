@@ -23,7 +23,13 @@ private:
     bool begin_common(const char* device);
 
     gpiod_chip* chip;
+#ifdef HOLOHOVER_GPIOD_V2
+    // libgpiod 2.x: a line is owned through a request on its chip
+    bool request_output(unsigned int offset, const char* consumer, int value);
+    gpiod_line_request* line;
+#else
     gpiod_line* line;
+#endif
     int fd;
 };
 

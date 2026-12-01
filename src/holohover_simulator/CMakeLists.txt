@@ -44,7 +44,7 @@ target_link_libraries(simulator box2d yaml-cpp)
 
 # offline replay of the puck physics (scripts/impact_comparison.py)
 add_executable(collision_replay src/collision_replay.cpp)
-ament_target_dependencies(collision_replay rclcpp std_msgs box2d)
+target_link_libraries(collision_replay rclcpp::rclcpp ${std_msgs_TARGETS})
 target_link_libraries(collision_replay box2d yaml-cpp)
 
 install(DIRECTORY

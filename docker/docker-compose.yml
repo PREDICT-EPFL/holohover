@@ -11,7 +11,7 @@ x-ros: &ros
   environment: &ros-env
     ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-123}
     ROS_DISCOVERY_SERVER: ${DISCOVERY_SERVER_IP:-127.0.0.1}:${DISCOVERY_SERVER_PORT:-11811}
-    FASTRTPS_DEFAULT_PROFILES_FILE: /tmp/fastdds_superclient.xml
+    FASTDDS_DEFAULT_PROFILES_FILE: /tmp/fastdds_superclient.xml # FASTRTPS_* is deprecated in Fast DDS 3
 
 services:
   discovery-server:
