@@ -42,13 +42,23 @@ add_executable(simulator src/simulator_node.cpp)
 target_link_libraries(simulator rclcpp::rclcpp ${holohover_msgs_TARGETS} holohover_common::holohover_common ${geometry_msgs_TARGETS} ${std_msgs_TARGETS} tf2_ros::tf2_ros ${visualization_msgs_TARGETS})
 target_link_libraries(simulator box2d yaml-cpp)
 
-# install(DIRECTORY
-#   config
-#   DESTINATION share/${PROJECT_NAME}
-# )
+# offline replay of the puck physics (scripts/impact_comparison.py)
+add_executable(collision_replay src/collision_replay.cpp)
+ament_target_dependencies(collision_replay rclcpp std_msgs box2d)
+target_link_libraries(collision_replay box2d yaml-cpp)
+
+install(DIRECTORY
+  config gui
+  DESTINATION share/${PROJECT_NAME}
+)
+
+install(PROGRAMS
+  scripts/impact_comparison.py
+  DESTINATION lib/${PROJECT_NAME}
+)
 
 install(TARGETS
-  simulator
+  simulator collision_replay
   DESTINATION lib/${PROJECT_NAME}
 )
 
