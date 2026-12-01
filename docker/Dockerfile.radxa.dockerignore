@@ -1,0 +1,16 @@
+.git
+.github
+.idea
+.vscode
+.devcontainer
+**/__pycache__
+**/.venv
+build
+install
+log
+docker/*
+!docker/scripts
+src/holohover_simulator/python-sim/gifs
+# not needed on the Radxa (keeps the build context small)
+src/holohover_simulator/python-sim
+src/holohover_simulator/identification

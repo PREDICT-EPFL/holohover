@@ -1,0 +1,33 @@
+# Radxa (onboard, linux/arm64) image, cross-built on the lab PC through QEMU, and the image registry the
+# Radxas pull it from. Use `./holohover radxa ...` (see `./holohover radxa -h`), or e.g.
+#   docker compose -f docker/docker-compose.radxa.yml build
+# Settings come from docker/.env (same file as the PC stack). Separate compose project, so
+# `./holohover down` does not stop the registry.
+name: holohover-radxa
+
+services:
+  radxa:
+    image: ${RADXA_IMAGE:-holohover-radxa:latest}
+    platform: linux/arm64 # needs QEMU binfmt on an amd64 host: `./holohover radxa qemu`
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.radxa
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:?set ROS_DISTRO in docker/.env}
+        CASADI_VERSION: ${CASADI_VERSION:?set CASADI_VERSION in docker/.env}
+        PIQP_VERSION: ${PIQP_VERSION:?set PIQP_VERSION in docker/.env}
+        RADXA_PACKAGES: ${RADXA_PACKAGES:?set RADXA_PACKAGES in docker/.env}
+        COLCON_WORKERS: ${COLCON_WORKERS:?set COLCON_WORKERS in docker/.env}
+        MAKE_JOBS: ${MAKE_JOBS:?set MAKE_JOBS in docker/.env}
+    profiles: [build] # build-only service, the image runs on the Radxas (`./holohover radxa start`)
+
+  # Plain HTTP registry on the lab PC. The Radxas need it in /etc/docker/daemon.json:
+  #   { "insecure-registries": ["<LAB_PC_IP>:<REGISTRY_PORT>"] }
+  registry:
+    image: registry:2
+    container_name: holohover-registry
+    restart: unless-stopped
+    ports:
+      - ${REGISTRY_PORT:-5000}:5000
+    volumes:
+      - ./data/registry:/var/lib/registry

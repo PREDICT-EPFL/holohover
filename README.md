@@ -25,6 +25,20 @@ The ROS2 system is designed to run on Docker containers. The image and the docke
 ./holohover -h      # all commands
 ```
 
+### Radxas (onboard computers)
+
+The hovercrafts' Radxas run their own image ([`docker/Dockerfile.radxa`](docker/Dockerfile.radxa), linux/arm64, ROS 2 ros-base with the drivers, navigation and control packages). It is cross-built on the lab PC and shipped over the lab network, so the Radxas need nothing but Docker and ssh access from the lab PC:
+
+```bash
+./holohover radxa qemu            # once per boot of the lab PC: lets docker build arm64 images (QEMU)
+./holohover radxa build           # cross-build the image (slow the first time, cached afterwards)
+./holohover radxa deploy          # push it to the registry on the lab PC, every Radxa pulls it
+./holohover radxa start h0 h1     # run the flight controller (RADXA_LAUNCH) on h0 and h1
+./holohover radxa logs h0         # follow its output; also: status, shell, stop
+```
+
+Hovercraft IPs, user, launch file, lab PC IP and registry port are set in `docker/.env` (`RADXA_*`, `LAB_PC_IP`, `REGISTRY_PORT`). One-time setup on each Radxa: `ssh-copy-id ubuntu@<ip>` from the lab PC, and add `"insecure-registries": ["<LAB_PC_IP>:5000"]` to `/etc/docker/daemon.json` (or use `./holohover radxa deploy --no-registry`, which sends the whole image over ssh).
+
 ## Packages Overview
 
 Below is a summary of the packages in this repository. For detailed information, consult the README files within each package.
