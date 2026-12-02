@@ -11,7 +11,7 @@
 //
 // The same impact law serves both contacts: it is solved in the frame of the surface that is hit, moving with the
 // velocity of its contact point (zero for a wall). There the hovercraft is a stationary wall and the puck carries
-// all the energy; the hovercraft (~100x heavier than the 3.85 g puck) gets the opposite impulse back.
+// all the energy; the hovercraft (~6x heavier than the 23.8 g puck) gets the opposite impulse back.
 
 #include <box2d/box2d.h>
 #include <rclcpp/rclcpp.hpp>
@@ -100,6 +100,13 @@ inline b2Vec2 bounce_puck(b2Body *puck, b2Vec2 n, b2Vec2 surface_v, const Collis
     return puck->GetMass() * (v + surface_v - v0);
 }
 
+// The real puck: weighed 2026-12-01. Its restitution in the box2d model (the hovercraft-puck contact, whose fixture
+// has 0: Box2D takes the larger) gives the impact gain kappa = (1 + e) m_R / (m_R + m_p) = 1.384 fitted on the real
+// shots (2026-11-30) with the 146.3 g hovercraft, the planner's (shot_planner_config.yaml: 25 g, e 0.62).
+// Before 2026-12-02: density 1 kg/m^2 (3.85 g) and restitution 0.8, kappa 1.75.
+constexpr float PUCK_MASS = 0.0238f;        // kg
+constexpr float PUCK_RESTITUTION = 0.61f;
+
 // Puck body of the simulator (fixture values of the box2d model), at rest at `position`
 inline b2Body *create_puck(b2World &world, b2Vec2 position, float radius,
                            float linear_damping = 0.4f, float angular_damping = 0.5f)
@@ -114,9 +121,9 @@ inline b2Body *create_puck(b2World &world, b2Vec2 position, float radius,
     shape.m_radius = radius;
     b2FixtureDef fixture;
     fixture.shape = &shape;
-    fixture.density = 1.0f;
+    fixture.density = PUCK_MASS / (b2_pi * radius * radius);
     fixture.friction = 0.02f;
-    fixture.restitution = 0.8f;
+    fixture.restitution = PUCK_RESTITUTION;
     // Restitution at every impact speed. Box2D's default restitutionThreshold (1 m/s, its guard against jitter in
     // resting contacts) made the hovercraft-puck contacts under 1 m/s fully inelastic (e = 0). A contact takes the
     // smaller threshold of its two fixtures, so this one covers them all.
