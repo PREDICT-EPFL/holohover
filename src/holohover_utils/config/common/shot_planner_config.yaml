@@ -64,7 +64,7 @@
         w_regime: 1000.0     # wall-regime rows (m^2/s^2 and m/s): every bounce slides forward; a plan is valid
                              # only with their slack under fatrop.valid_tol, like the other slacks
       rates:
-        outer_hz: 5.0        # all bounce sequences
+        outer_hz: 20.0       # all bounce sequences (5.0 before 2026-12-02: attacks started only on these ticks)
         inner_hz: 20.0       # the chosen sequence; the planning timer
       t_commit: 0.15
       t_stop_replan: 0.06
