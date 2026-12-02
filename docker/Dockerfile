@@ -62,15 +62,26 @@ RUN apt-get update && apt-get install --no-install-recommends -y python3-pip \
 # Lyrical (Ubuntu 26.04) has Python 3.14, which meets requires-python (>= 3.11) and has wheels for every
 # locked package: use it instead of the 3.12 of .python-version (no interpreter download, no second Python).
 ARG UV_VERSION=0.8.22
+# No image-wide UV_PROJECT_ENVIRONMENT: each project names its own venv (here and in its wrapper script),
+# so a `uv sync` in one project never rewrites the venv of another.
 ENV UV_PYTHON=/usr/bin/python3 \
-    UV_PYTHON_DOWNLOADS=never \
-    UV_PROJECT_ENVIRONMENT=/opt/identification-venv
+    UV_PYTHON_DOWNLOADS=never
 COPY src/holohover_simulator/identification/pyproject.toml src/holohover_simulator/identification/uv.lock /tmp/identification/
 RUN pip install --no-cache-dir uv==${UV_VERSION} \
-    && cd /tmp/identification && uv sync --frozen --no-cache \
+    && cd /tmp/identification && UV_PROJECT_ENVIRONMENT=/opt/identification-venv uv sync --frozen --no-cache \
     && rm -rf /tmp/identification
 COPY docker/scripts/identify /usr/local/bin/identify
 RUN chmod +x /usr/local/bin/identify
+
+# Python simulator (holohover_simulator/python-sim): same scheme, venv in /opt/python-sim-venv, run with
+# `python-sim <command>` (see docker/scripts/python-sim). Its third-party packages (jax, ...) only depend on
+# the lock, so they are installed here; holohover_planner/holohover_control (editable) after COPY src below.
+COPY src/holohover_simulator/python-sim/pyproject.toml src/holohover_simulator/python-sim/uv.lock /tmp/python-sim/
+RUN cd /tmp/python-sim && UV_PROJECT_ENVIRONMENT=/opt/python-sim-venv uv sync --frozen --no-cache \
+        --no-install-package holohover-planner --no-install-package holohover-control \
+    && rm -rf /tmp/python-sim
+COPY docker/scripts/python-sim /usr/local/bin/python-sim
+RUN chmod +x /usr/local/bin/python-sim
 
 # Compile the ROS 2 packages of this repository
 # Each C++ compiler process can take ~2 GB, so cap the parallelism (at most
@@ -82,6 +93,10 @@ COPY src src/holohover
 RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
     && MAKEFLAGS="-j${MAKE_JOBS}" colcon build --symlink-install \
         --parallel-workers ${COLCON_WORKERS}
+
+# python-sim's own packages, editable from /root/ros2_ws/src/holohover (the mounted source at run time)
+RUN cd src/holohover/holohover_simulator/python-sim \
+    && UV_PROJECT_ENVIRONMENT=/opt/python-sim-venv uv sync --frozen --no-cache
 
 # /root/ros2_ws is the devcontainer's folder: src/ (mounted source) and data/ side by side.
 # data/ points at /root/data (docker/data mounted), so every /root/data path keeps working

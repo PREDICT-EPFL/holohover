@@ -1,0 +1,11 @@
+#!/bin/bash
+# main.py of the python simulator in the image's own venv, e.g.
+#   python-sim simulate --scenario incoming
+#   python-sim evaluate --episodes 50
+# Runs from python-sim/ (config/ and simulation_data/ are relative to it, as on the host).
+# Same scheme as docker/scripts/identify: ROS's PYTHONPATH kept out, venv in /opt (never the host's .venv
+# in the mounted source), system Python 3.14.
+DIR=/root/ros2_ws/src/holohover/holohover_simulator/python-sim
+export UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/python-sim-venv
+cd "$DIR" || exit 1
+exec env -u PYTHONPATH uv run --frozen --project "$DIR" python main.py "$@"
