@@ -74,6 +74,7 @@ services:
       MAKE_JOBS: ${MAKE_JOBS:-2}
     volumes:
       - ../src:/root/ros2_ws/src/holohover
+      - ../docs:/root/ros2_ws/docs # next to src/ and data/ in the devcontainer (/root/ros2_ws)
       - ./data:/root/data
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
       - /dev/input:/dev/input # gamepads connected after the container started (joy, teleop)
