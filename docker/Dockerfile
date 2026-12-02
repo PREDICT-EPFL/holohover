@@ -80,8 +80,6 @@ COPY src/holohover_simulator/python-sim/pyproject.toml src/holohover_simulator/p
 RUN cd /tmp/python-sim && UV_PROJECT_ENVIRONMENT=/opt/python-sim-venv uv sync --frozen --no-cache \
         --no-install-package holohover-planner --no-install-package holohover-control \
     && rm -rf /tmp/python-sim
-COPY docker/scripts/python-sim /usr/local/bin/python-sim
-RUN chmod +x /usr/local/bin/python-sim
 
 # Compile the ROS 2 packages of this repository
 # Each C++ compiler process can take ~2 GB, so cap the parallelism (at most
@@ -97,6 +95,8 @@ RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
 # python-sim's own packages, editable from /root/ros2_ws/src/holohover (the mounted source at run time)
 RUN cd src/holohover/holohover_simulator/python-sim \
     && UV_PROJECT_ENVIRONMENT=/opt/python-sim-venv uv sync --frozen --no-cache
+COPY docker/scripts/python-sim /usr/local/bin/python-sim
+RUN chmod +x /usr/local/bin/python-sim
 
 # /root/ros2_ws is the devcontainer's folder: src/ (mounted source) and data/ side by side.
 # data/ points at /root/data (docker/data mounted), so every /root/data path keeps working
