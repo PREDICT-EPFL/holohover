@@ -106,10 +106,13 @@ inline b2Vec2 bounce_puck(b2Body *puck, b2Vec2 n, b2Vec2 surface_v, const Collis
 // Before 2026-12-02: density 1 kg/m^2 (3.85 g) and restitution 0.8, kappa 1.75.
 constexpr float PUCK_MASS = 0.0238f;        // kg
 constexpr float PUCK_RESTITUTION = 0.61f;
+// Linear damping (Box2D: v /= 1 + h c per step, ~ exp(-c t)): the real puck's viscous friction, fitted 2026-12-02 on
+// 309 free glides of 11 real bags, 0.024 +- 0.003 1/s (shot_planner_config.yaml puck.friction). Was 0.4.
+constexpr float PUCK_LINEAR_DAMPING = 0.024f;
 
 // Puck body of the simulator (fixture values of the box2d model), at rest at `position`
 inline b2Body *create_puck(b2World &world, b2Vec2 position, float radius,
-                           float linear_damping = 0.4f, float angular_damping = 0.5f)
+                           float linear_damping = PUCK_LINEAR_DAMPING, float angular_damping = 0.5f)
 {
     b2BodyDef def;
     def.type = b2_dynamicBody;

@@ -9,7 +9,7 @@
       width: 2.225          # the real table: walls' faces 2.204 x 1.102 (measured 2026-11-24) + 2 wall_inset
       height: 1.123
       goal_width: 0.34
-      friction: 0.3          # 1/s, viscous friction of robot and puck
+      friction: 0.3          # 1/s, viscous friction of the robot (planner; the tracker has its own); the puck's: puck.friction
       # Wall bounce of the puck: the simulator's friction_restitution law (simulator_collisions.hpp), the
       # real table's walls: identify.py fit of puck_id_2026-10-13_18-15-39 (friction_restitution.yaml); the
       # real bag 003_20261130_154449 measures e_n 0.889 and 0.175 |v_n| of tangential loss (this: 0.192 |v_n|).
@@ -29,6 +29,9 @@
       mass: 0.025         # the real puck weighs 23.8 g; with restitution 0.62 the impact gain kappa = 1.384 of the real
                           # shots. Change mass and restitution together. The Box2D puck: 23.8 g, e 0.61, same kappa
       radius: 0.035
+      friction: 0.024     # 1/s, viscous friction of the puck in free flight (v' = -c v): fitted 2026-12-02 on 309
+                          # glides of 11 real bags (11-27, 11-30; drag + table tilt on the raw mocap positions):
+                          # 0.024 +- 0.003 (bootstrap), 0.011 between bags. Was 0.3 (table.friction)
 
     contact:                 # model-based contact detection (contact.py)
       dv: 0.3                # m/s, velocity error not explained by the puck model

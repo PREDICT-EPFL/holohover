@@ -208,13 +208,13 @@ def predict(q0, v0, P):
     q = np.array([np.clip(q0[0], P.r_p, P.x_g), np.clip(q0[1], -P.w, P.w)], dtype=float)
     v = np.array(v0, dtype=float)
     hits = [
-        (hit_time(P.w, q[1], v[1], P.gamma), "L"),
-        (hit_time(-P.w, q[1], v[1], P.gamma), "R"),
-        (hit_time(P.x_g, q[0], v[0], P.gamma), "far"),
-        (hit_time(P.r_p, q[0], v[0], P.gamma), "near"), # r_p is the effective wall for the puck centre, not the real wall at x = 0
+        (hit_time(P.w, q[1], v[1], P.gamma_p), "L"),
+        (hit_time(-P.w, q[1], v[1], P.gamma_p), "R"),
+        (hit_time(P.x_g, q[0], v[0], P.gamma_p), "far"),
+        (hit_time(P.r_p, q[0], v[0], P.gamma_p), "near"), # r_p is the effective wall for the puck centre, not the real wall at x = 0
     ]
     tau1, wall = min(hits, key=lambda hit: hit[0])
-    return PuckFlight(q=q, v=v, tau1=tau1, wall=wall if np.isfinite(tau1) else None, gamma=P.gamma)
+    return PuckFlight(q=q, v=v, tau1=tau1, wall=wall if np.isfinite(tau1) else None, gamma=P.gamma_p)
 
 
 ##########################
@@ -248,7 +248,7 @@ def _bounces(q0, v0, P, t_end, max_hits):
         points.append(q)
         if flight.wall in ("near", "far") and abs(q[1]) <= P.h:
             hits.append("goal_for" if flight.wall == "far" else "goal_against")
-            return np.array(points), hits, v * flight_decay(t_end, P.gamma)
+            return np.array(points), hits, v * flight_decay(t_end, P.gamma_p)
         hits.append(flight.wall)
         flight = predict(q, wall_bounce(v, flight.wall, P), P)
     q, v = flight.state_at(t_end)

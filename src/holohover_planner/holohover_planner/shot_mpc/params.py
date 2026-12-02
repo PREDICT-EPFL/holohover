@@ -49,7 +49,7 @@ _SHOT_MPC_KEYS = {
 PARAMETERS = (
     "table.width", "table.height", "table.goal_width", "table.friction", "table.restitution",
     "table.wall_friction", "table.wall_tangential_restitution", "table.wall_inset",
-    "robot.mass", "robot.radius", "robot.force_max", "puck.mass", "puck.radius",
+    "robot.mass", "robot.radius", "robot.force_max", "puck.mass", "puck.radius", "puck.friction",
     *("shot_mpc." + key for key in _SHOT_MPC_KEYS.values()),
 )
 
@@ -60,7 +60,8 @@ class ShotParams:
     X: float  # table length
     W: float  # table width
     h: float  # goal half-width
-    gamma: float  # viscous friction, same for robot and puck
+    gamma: float  # viscous friction of the robot (its double integrator: planner and tracker)
+    gamma_p: float  # viscous friction of the puck in free flight
     e_w: float  # wall normal restitution: a puck bounce reverses the normal velocity scaled by e_w
     mu_w: float  # wall Coulomb friction (simulator friction_restitution model, 0: tangential velocity kept)
     e_t_w: float  # wall tangential restitution (friction_restitution model)
@@ -119,6 +120,7 @@ class ShotParams:
             W=p["table.height"] - 2 * p["table.wall_inset"],
             h=0.5 * p["table.goal_width"],
             gamma=p["table.friction"],
+            gamma_p=p["puck.friction"],
             e_w=p["table.restitution"],
             mu_w=p["table.wall_friction"],
             e_t_w=p["table.wall_tangential_restitution"],

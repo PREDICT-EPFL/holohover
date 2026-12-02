@@ -40,10 +40,11 @@ def test_virtual_goal_scores(P, wall, s, k):
                 assert abs(points[-1][0] - P.x_g) < 1e-9
                 assert abs(abs(points[-1][1]) - y_goal) < 1e-9
             elif y_goal > 1.01 * P.h:
-                assert "goal_for" not in hits
+                # misses on its first arrival at the end wall (with little drag it may score bouncing on later)
+                assert next(h for h in hits if h in ("far", "goal_for")) == "far"
             if offset == 0.0:
                 # The goal line is reached at T_B of the unfolded shot to (x_bar, y_bar)
-                T_B = -np.log(1 - P.gamma * (xbar - p_c[0]) / v[0]) / P.gamma
+                T_B = -np.log(1 - P.gamma_p * (xbar - p_c[0]) / v[0]) / P.gamma_p
                 q, _ = flight_after(p_c, v, P, T_B - 1e-9)
                 assert np.allclose(q, [P.x_g, 0.0], atol=1e-6)
 
@@ -53,7 +54,7 @@ def test_wall_bounce_velocity(P):
     same to v_x."""
     P = replace(P, e_w=0.9, mu_w=0.0)
     t = 0.8
-    decay = np.exp(-P.gamma * t)
+    decay = np.exp(-P.gamma_p * t)
     _, v = flight_after(np.array([1.0, 0.0]), np.array([0.3, 1.0]), P, t)  # wall L at 0.54 s
     assert np.allclose(v, [0.3 * decay, -0.9 * decay])
     _, v = flight_after(np.array([1.5, 0.3]), np.array([1.0, 0.0]), P, t)  # far wall, outside the mouth, at 0.66 s

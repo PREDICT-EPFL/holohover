@@ -20,8 +20,9 @@ detection misreads these copies, so the counts are given by hand.
 - phi: angle of the contact normal n = (cos phi, sin phi), left unwrapped
 - v+: post-impact puck velocity, lifted with bound v+_x >= eps so every
   division by v+_x is safe at every iterate
-- zeta = 1 - gamma (x_bar - x_c) / v+_x, lifted with bounds [ZETA_MIN, 1]: this is the
-  reach constraint gamma (x_bar - x_c) < v+_x, and T_B = -ln(zeta) / gamma is always defined
+- zeta = 1 - gamma_p (x_bar - x_c) / v+_x, lifted with bounds [ZETA_MIN, 1]: this is the
+  reach constraint gamma_p (x_bar - x_c) < v+_x, and T_B = -ln(zeta) / gamma_p is always defined (gamma_p: the puck's
+  viscous friction)
   (x_bar: the goal image's x, x_g without wall friction)
 - s_box, s_av, s_reg: L1 slacks of the soft table/own-half, puck-avoidance and wall-regime constraints
 - s_wall: L1 slack of the wall clearance (robot at least wall_clearance from the walls' faces: the real table's
@@ -47,7 +48,7 @@ from .model import (CLIP_SMOOTH, GAMMA_EPS, discrete_matrices, flight_phi, free_
 from .solve_pool import SolvePool
 
 NX, NU = 4, 2  # robot state (x, y, vx, vy) and input (a_x, a_y)
-ZETA_MIN = 1e-3  # floor of zeta for the strict reach inequality; T_B <= -ln(ZETA_MIN) / gamma
+ZETA_MIN = 1e-3  # floor of zeta for the strict reach inequality; T_B <= -ln(ZETA_MIN) / gamma_p
 MAX_INPUT = 100.0  # Fatrop spins forever inside C++, past max_iter, on NaN or absurd w0 and p: they are not solved
 
 
@@ -60,7 +61,7 @@ class Solution:
     phi: float       # angle of the contact normal n = (cos phi, sin phi)
     p_c: np.ndarray  # puck centre at impact, exact by the contact equality
     vp: np.ndarray   # post-impact puck velocity
-    zeta: float      # reach margin (unitless), lifted with bounds [ZETA_MIN, 1] so T_B = -ln(zeta) / gamma is always defined. zeta = 1 - gamma (x_bar - x_c) / v+_x
+    zeta: float      # reach margin (unitless), lifted with bounds [ZETA_MIN, 1] so T_B = -ln(zeta) / gamma_p is always defined. zeta = 1 - gamma_p (x_bar - x_c) / v+_x
     cost: float      # cost
     status: str      # Fatrop return status, "failed" if it raised or was not called
     iters: int       # Fatrop iteration count
@@ -77,7 +78,8 @@ class ShotNLP:
         self.P = P
         self.pool = None  # worker processes of the outer updates (start_pool); None: serial
         N = P.N
-        gam = P.gamma
+        gam = P.gamma     # the robot's viscous friction
+        gp = P.gamma_p    # the puck's
         opti = ca.Opti()
 
         ##########################################
@@ -129,7 +131,7 @@ class ShotNLP:
         self.np_ = p.numel() # numel = nummber of elements
 
         def puck_at(t):
-            return free_flight(q0, v0, t, gam)
+            return free_flight(q0, v0, t, gp)
 
         # Exact ZOH map x_{k+1} = A_d x_k + B_d u_k as a function of t_f, built in SX (discrete_matrices)
         xs, us, ts = ca.SX.sym("x", NX), ca.SX.sym("u", NU), ca.SX.sym("tf")
@@ -159,7 +161,7 @@ class ShotNLP:
         adverse = 0.5 * (s_w * r_w + ca.sqrt((s_w * r_w) ** 2 + CLIP_SMOOTH**2))  # smooth max(0, s r omega+)
         regime_rows = ca.vertcat(
             # first bounce: (a - lam b) decayed to the wall (b - gamma d0, times b) beats the adverse spin
-            s_w**2 * (b * adverse - (a - lam * b) * (b - gam * (P.w - s_w * y_c))),
+            s_w**2 * (b * adverse - (a - lam * b) * (b - gp * (P.w - s_w * y_c))),
             beta * b - a,  # second bounce: a >= beta b, the spin left by the first one only helps
         ) if P.mu_w > 0 else ca.DM.zeros(0)
 
@@ -200,7 +202,7 @@ class ShotNLP:
                     opti.subject_to(X[N][0:2] == p_c - (P.r_R + P.r_p) * n)
                     opti.subject_to(vp == vp_expr)                              # contact equality: the puck is sent along n, turned by the friction
                     # Coarse post-impact model (Section 4)
-                    opti.subject_to(zeta * vp[0] == vp[0] - gam * (xbar - x_c))  # define zeta
+                    opti.subject_to(zeta * vp[0] == vp[0] - gp * (xbar - x_c))  # define zeta
                     opti.subject_to(v_n >= P.v_min)                             # v_n = (v_R - v_p) . n, robot must move toward the puck
                     opti.subject_to(aim <= mouth)
                     opti.subject_to(-aim <= mouth)                              # because of absolute value.
@@ -240,7 +242,7 @@ class ShotNLP:
             J_u += T[k] * ca.sumsqr(ub)
             J_du += ca.sumsqr(ub - (u_prev if k == 0 else U_last[k - 1]) / umax)
 
-        T_B = -ca.log(zeta) / gam if gam >= GAMMA_EPS else (xbar - x_c) / vp[0]
+        T_B = -ca.log(zeta) / gp if gp >= GAMMA_EPS else (xbar - x_c) / vp[0]
         # Aim error on the goal line: the unfolded one, unstretched by e_w^k = h_eff / h_bar. With wall friction
         # the true one is aim / mouth * h_eff, larger by hbar v+_x / mouth; not used: mouth may be <= 0 at an iterate
         e_aim = aim / vp[0] * (P.h_eff / hbar)
@@ -401,7 +403,7 @@ class ShotNLP:
 
         _, vp, _ = impact(v_f, v_minus, n, P.kappa, P.m_p / P.m_R, P.mu, P.e, spin_slip(*spin, P))
         vp = np.array([max(vp[0], P.eps), vp[1]])
-        zeta = float(np.clip(1.0 - P.gamma * (xbar - p_c[0]) / vp[0], ZETA_MIN, 1.0))
+        zeta = float(np.clip(1.0 - P.gamma_p * (xbar - p_c[0]) / vp[0], ZETA_MIN, 1.0))
         return self.pack(X, U, tf, phi, vp, zeta)
 
     #############
