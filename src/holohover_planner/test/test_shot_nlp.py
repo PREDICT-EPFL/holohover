@@ -29,9 +29,9 @@ def test_derivatives_against_finite_differences(P, frame, nlp):
     rng = np.random.default_rng(1)
     xR, puck = _planner_setup(P, frame, "incoming")
     for (s, k) in [(0, 0), (1, 2)]:
-        ybar, hbar = virtual_goal(s, k, P)
-        w0 = nlp.cold_guess(xR, puck, ybar, 0.6)
-        p = nlp.make_params(xR, np.zeros(2), ybar, hbar, puck.q, puck.v)
+        goal = virtual_goal(s, k, P)
+        w0 = nlp.cold_guess(xR, puck, goal, 0.6)
+        p = nlp.make_params(xR, np.zeros(2), goal, puck.q, puck.v)
         w0 = w0 + 0.01 * rng.normal(size=w0.size)
         grad = np.array(nlp.grad_f_fun(w0, p)).ravel()
         jac = np.array(nlp.jac_g_fun(w0, p))
@@ -47,16 +47,16 @@ def test_derivatives_against_finite_differences(P, frame, nlp):
 @pytest.mark.parametrize("bad", [np.nan, np.inf, 1e6])
 def test_unsolvable_input_is_invalid_not_a_hang(P, frame, nlp, bad):
     xR, puck = _planner_setup(P, frame, "incoming")
-    ybar, hbar = virtual_goal(0, 0, P)
-    p = nlp.make_params(xR, np.zeros(2), ybar, hbar, puck.q, puck.v)
-    w0 = nlp.init_slacks(nlp.cold_guess(xR, puck, ybar, 0.6), p)
+    goal = virtual_goal(0, 0, P)
+    p = nlp.make_params(xR, np.zeros(2), goal, puck.q, puck.v)
+    w0 = nlp.init_slacks(nlp.cold_guess(xR, puck, goal, 0.6), p)
     w0[nlp.idx["T"]] = 0.6
     w0[nlp.idx["phi"]] = bad
     assert not nlp.solve(w0, p, P.t_min, 1.0).valid
     p_bad = p.copy()
     p_bad[0] = bad
-    assert not nlp.solve(nlp.init_slacks(nlp.cold_guess(xR, puck, ybar, 0.6), p), p_bad, P.t_min, 1.0).valid
-    assert nlp.solve(nlp.init_slacks(nlp.cold_guess(xR, puck, ybar, 0.6), p), p, P.t_min, 1.0).valid  # still works after
+    assert not nlp.solve(nlp.init_slacks(nlp.cold_guess(xR, puck, goal, 0.6), p), p_bad, P.t_min, 1.0).valid
+    assert nlp.solve(nlp.init_slacks(nlp.cold_guess(xR, puck, goal, 0.6), p), p, P.t_min, 1.0).valid  # still works after
 
 
 @pytest.mark.parametrize("scenario", list(SCENARIOS))

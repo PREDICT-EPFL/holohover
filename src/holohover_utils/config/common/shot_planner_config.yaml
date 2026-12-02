@@ -10,8 +10,13 @@
       height: 1.123
       goal_width: 0.34
       friction: 0.3          # 1/s, viscous friction of robot and puck
-      restitution: 0.9       # wall bounce of the puck: the normal velocity is reversed and scaled by it, the
-                             # tangential one kept (the Box2D walls, simulator_node.hpp)
+      # Wall bounce of the puck: the simulator's friction_restitution law (simulator_collisions.hpp), the
+      # real table's walls: identify.py fit of puck_id_2026-10-13_18-15-39 (friction_restitution.yaml); the
+      # real bag 003_20261130_154449 measures e_n 0.889 and 0.175 |v_n| of tangential loss (this: 0.192 |v_n|).
+      # wall_friction 0 with restitution 0.9: the former model (tangential velocity kept)
+      restitution: 0.884                  # e_n: the normal velocity is reversed and scaled by it
+      wall_friction: 0.070                # mu: Coulomb friction, 0 keeps the tangential velocity
+      wall_tangential_restitution: 0.458  # e_t
       wall_inset: 0.0105     # m, the walls' faces inside the table edges: the Box2D walls are 1 mm boxes on the
                              # edges with Box2D's 1 cm polygon skin (b2_polygonRadius): 0.5 mm + 1 cm
 
@@ -53,6 +58,8 @@
         w_T: 1.0
         w_a: 1.0
         w_slack: 1000.0
+        w_regime: 1000.0     # wall-regime rows (m^2/s^2 and m/s): every bounce slides forward; a plan is valid
+                             # only with their slack under fatrop.valid_tol, like the other slacks
       rates:
         outer_hz: 5.0        # all bounce sequences
         inner_hz: 20.0       # the chosen sequence; the planning timer

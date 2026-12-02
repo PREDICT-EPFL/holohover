@@ -206,17 +206,24 @@ def predict(q0, v0, P):
 ##########################
 ### Drawn puck paths   ###
 ##########################
-def bounce_path(q0, v0, P, t_end, max_hits=30):
+def wall_bounce(v, wall, P):
     """
-    Vertices of the free puck path from now to t_end, for display and tests: the start,
-    every wall hit, and the position at t_end. Chains predict() through the wall
-    bounces: a side wall reverses v_y, an end wall v_x, scaled by the wall restitution
-    e_w (the other component is kept); crossing an end wall inside the mouth (|y| <= h,
-    the simulator's scoring rule on the puck centre) ends the path there.
+    Puck velocity just after a bounce on `wall`: the simulator's friction_restitution law
+    (simulator_collisions.hpp) for a puck without spin (kappa = I / (m r^2) = 1/2):
+        v_n' = -e_w v_n,   v_t' = v_t - sign(v_t) (1 + e_t) / 3 min(|v_t|, 3 mu (1 + e_w) |v_n|)
+    Sliding (|v_t| above the cap) removes c_w |v_n| of tangential speed, whatever the angle.
+    shortcut: the puck's spin is taken as 0; it is read by the simulator (u_t = v_t - r w), not here.
+    """
+    i = 1 if wall in ("L", "R") else 0
+    v = np.array(v, dtype=float)
+    v_n, v_t = v[i], v[1 - i]
+    v[1 - i] = v_t - np.sign(v_t) * (1 + P.e_t_w) / 3 * min(abs(v_t), 3 * P.mu_w * (1 + P.e_w) * abs(v_n))
+    v[i] = -P.e_w * v_n
+    return v
 
-    Returns (points (n, 2), hits): hits[j] names vertex j + 1, one of 'L', 'R', 'near',
-    'far', 'goal_for' or 'goal_against'. The last vertex has no entry unless it is a goal.
-    """
+
+def _bounces(q0, v0, P, t_end, max_hits):
+    """bounce_path's walk, with the velocity at the last vertex."""
     flight = predict(q0, v0, P)
     points, hits = [flight.q], []
     for _ in range(max_hits):
@@ -227,20 +234,30 @@ def bounce_path(q0, v0, P, t_end, max_hits=30):
         points.append(q)
         if flight.wall in ("near", "far") and abs(q[1]) <= P.h:
             hits.append("goal_for" if flight.wall == "far" else "goal_against")
-            return np.array(points), hits
+            return np.array(points), hits, v * flight_decay(t_end, P.gamma)
         hits.append(flight.wall)
-        v[1 if flight.wall in ("L", "R") else 0] *= -P.e_w
-        flight = predict(q, v, P)
-    points.append(flight.state_at(t_end)[0])
-    return np.array(points), hits
+        flight = predict(q, wall_bounce(v, flight.wall, P), P)
+    q, v = flight.state_at(t_end)
+    points.append(q)
+    return np.array(points), hits, v
+
+
+def bounce_path(q0, v0, P, t_end, max_hits=30):
+    """
+    Vertices of the free puck path from now to t_end, for display and tests: the start,
+    every wall hit, and the position at t_end. Chains predict() through the wall
+    bounces (wall_bounce); crossing an end wall inside the mouth (|y| <= h, the
+    simulator's scoring rule on the puck centre) ends the path there.
+
+    Returns (points (n, 2), hits): hits[j] names vertex j + 1, one of 'L', 'R', 'near',
+    'far', 'goal_for' or 'goal_against'. The last vertex has no entry unless it is a goal.
+    """
+    points, hits, _ = _bounces(q0, v0, P, t_end, max_hits)
+    return points, hits
 
 
 def flight_after(q0, v0, P, t):
     """Puck position and velocity t after (q0, v0): the free flight of bounce_path with its wall
     bounces (a puck entering a goal stops on the goal line)."""
-    points, hits = bounce_path(q0, v0, P, t)
-    v = np.array(v0, dtype=float) * flight_decay(t, P.gamma)
-    for wall in hits:
-        if wall in ("L", "R", "near", "far"):
-            v[1 if wall in ("L", "R") else 0] *= -P.e_w
+    points, _, v = _bounces(q0, v0, P, t, 30)
     return points[-1], v

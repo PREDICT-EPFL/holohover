@@ -2,8 +2,8 @@
 Inner problem P(B) for one fixed bounce sequence (Sections 2 to 5).
 
 Built once with CasADi Opti and solved with Fatrop; the sequence only enters
-through the parameters y_bar and h_bar (the virtual goal and the half-width of its
-mouth), so one solver serves all of B_K.
+through the parameters y_bar, h_bar, x_bar and h_s (the virtual goal, the half-width of its
+mouth and their wall-friction terms), so one solver serves all of B_K.
 
 Fatrop solves an optimal control problem stage by stage: every row may only touch the variables
 of one stage k, except the dynamics, which link stage k to stage k+1. The variables and the rows
@@ -11,7 +11,7 @@ are declared stage by stage, and their counts per stage given to Fatrop (nx, nu,
 stage k, then its controls; dynamics out of stage k, then its path rows, the bounds included.
     stage 0:        x_0, t_f, u_0
     stage 0<k<N:    x_k, t_f, u_{k-1}, u_k, s_box[k-1], s_av[k-1]
-    stage N:        x_N, t_f, phi, v+, zeta, s_box[N-1]
+    stage N:        x_N, t_f, phi, v+, zeta, s_reg, s_box[N-1]
 There are no global variables and the cost is stage-wise, hence t_f copied into every stage's
 state (dynamics t_f -> t_f) and u_{k-1} too, for the rate term. Fatrop's automatic structure
 detection misreads these copies, so the counts are given by hand.
@@ -20,11 +20,12 @@ detection misreads these copies, so the counts are given by hand.
 - phi: angle of the contact normal n = (cos phi, sin phi), left unwrapped
 - v+: post-impact puck velocity, lifted with bound v+_x >= eps so every
   division by v+_x is safe at every iterate
-- zeta = 1 - gamma (x_g - x_c) / v+_x, lifted with bounds [ZETA_MIN, 1]: this is the
-  reach constraint gamma (x_g - x_c) < v+_x, and T_B = -ln(zeta) / gamma is always defined
-- s_box, s_av: L1 slacks of the soft table/own-half and puck-avoidance constraints
+- zeta = 1 - gamma (x_bar - x_c) / v+_x, lifted with bounds [ZETA_MIN, 1]: this is the
+  reach constraint gamma (x_bar - x_c) < v+_x, and T_B = -ln(zeta) / gamma is always defined
+  (x_bar: the goal image's x, x_g without wall friction)
+- s_box, s_av, s_reg: L1 slacks of the soft table/own-half, puck-avoidance and wall-regime constraints
 
-Parameters p = (x0_hat, u_prev, y_bar, h_bar, q0, v0), with (q0, v0) the puck state at the
+Parameters p = (x0_hat, u_prev, y_bar, h_bar, x_bar, h_s, s, beta, q0, v0), with (q0, v0) the puck state at the
 planning instant, and the window [t_lo, t_hi] of t_f. The puck flies freely up to the impact,
 since t_f <= tau1 (Section 1).
 
@@ -38,7 +39,7 @@ from dataclasses import dataclass
 import numpy as np
 import casadi as ca
 
-from .model import GAMMA_EPS, discrete_matrices, flight_phi, free_flight, impact, invert, zoh_interval
+from .model import CLIP_SMOOTH, GAMMA_EPS, discrete_matrices, flight_phi, free_flight, impact, invert, zoh_interval
 from .solve_pool import SolvePool
 
 NX, NU = 4, 2  # robot state (x, y, vx, vy) and input (a_x, a_y)
@@ -55,7 +56,7 @@ class Solution:
     phi: float       # angle of the contact normal n = (cos phi, sin phi)
     p_c: np.ndarray  # puck centre at impact, exact by the contact equality
     vp: np.ndarray   # post-impact puck velocity
-    zeta: float      # reach margin (unitless), lifted with bounds [ZETA_MIN, 1] so T_B = -ln(zeta) / gamma is always defined. zeta = 1 - gamma (x_g - x_c) / v+_x
+    zeta: float      # reach margin (unitless), lifted with bounds [ZETA_MIN, 1] so T_B = -ln(zeta) / gamma is always defined. zeta = 1 - gamma (x_bar - x_c) / v+_x
     cost: float      # cost
     status: str      # Fatrop return status, "failed" if it raised or was not called
     iters: int       # Fatrop iteration count
@@ -96,7 +97,9 @@ class ShotNLP:
                 s_box.append(opti.variable())     # L1 slack of the soft table/own-half rows
             if 0 < k < N:
                 s_av.append(opti.variable())      # L1 slack of the soft puck-avoidance row
-            nu.append((NU if k < N else 4) + (k > 0) + (0 < k < N))
+            if k == N:
+                s_reg = opti.variable()           # L1 slack of the soft wall-regime rows
+            nu.append((NU if k < N else 5) + (k > 0) + (0 < k < N))
         tf = T[N]  # the impact rows live in stage N
 
         ##################
@@ -106,11 +109,15 @@ class ShotNLP:
         u_prev = opti.parameter(NU)
         ybar = opti.parameter()
         hbar = opti.parameter()  # half-width of the goal image's mouth
+        xbar = opti.parameter()  # x of the goal image: x_g pushed back by the wall friction
+        hs = opti.parameter()    # narrowing of the mouth with v+_y by the wall friction
+        s_w = opti.parameter()   # first wall of the sequence: +1 L, -1 R, 0 direct shot
+        beta = opti.parameter()  # cone of the later bounces' sliding, v+_x >= beta |v+_y| (0: none)
         q0 = opti.parameter(2)   # puck position at the planning instant
         v0 = opti.parameter(2)   # puck velocity at the planning instant
         t_lo = opti.parameter()  # window of t_f
         t_hi = opti.parameter()
-        p = ca.vertcat(x0, u_prev, ybar, hbar, q0, v0)
+        p = ca.vertcat(x0, u_prev, ybar, hbar, xbar, hs, s_w, beta, q0, v0)
         self.np_ = p.numel() # numel = nummber of elements
 
         def puck_at(t):
@@ -130,7 +137,22 @@ class ShotNLP:
         v_n, vp_expr, vR_plus = impact(X[N][2:4], v_minus, n, P.kappa, P.m_p / P.m_R, P.mu, P.e) # vp_expr is the post-impact puck velocity expression
 
         x_c, y_c = p_c[0], p_c[1]
-        aim = (y_c - ybar) * vp[0] + (P.x_g - x_c) * vp[1]              # equation of section 4 to make sure we score a goal
+        aim = (y_c - ybar) * vp[0] + (xbar - x_c) * vp[1]               # equation of section 4 to make sure we score a goal
+        mouth = hbar * vp[0] - hs * vp[1]                               # |aim| <= mouth (shot_selector.virtual_goal)
+
+        # Wall regime (docs/puck_collision_models.md, Section 5): the virtual goal is exact while every
+        # side-wall bounce slides with the rim slipping forward. a, b: v+ along x and towards the first wall.
+        a, b = vp[0], s_w * vp[1]
+        lam = 3 * P.mu_w * (1 + P.e_w)  # stick threshold on |u_t| / |u_n| (kappa = 1/2)
+        # r omega+ of the hit: the tangential impulse kappa f t spins the puck by -2 kappa f / r
+        # shortcut: the puck's spin before the hit is taken as 0; pass the measured one if hits come spinning
+        r_w = -2 * ((vp[0] - v_minus[0]) * -n[1] + (vp[1] - v_minus[1]) * n[0])
+        adverse = 0.5 * (s_w * r_w + ca.sqrt((s_w * r_w) ** 2 + CLIP_SMOOTH**2))  # smooth max(0, s r omega+)
+        regime_rows = ca.vertcat(
+            # first bounce: (a - lam b) decayed to the wall (b - gamma d0, times b) beats the adverse spin
+            s_w**2 * (b * adverse - (a - lam * b) * (b - gam * (P.w - s_w * y_c))),
+            beta * b - a,  # second bounce: a >= beta b, the spin left by the first one only helps
+        ) if P.mu_w > 0 else ca.DM.zeros(0)
 
         # Soft table limits, whole robot in own half (nodes 1..N)
         x_hi = P.x_mid - P.r_R
@@ -165,13 +187,16 @@ class ShotNLP:
                     opti.subject_to(X[N][0:2] == p_c - (P.r_R + P.r_p) * n)
                     opti.subject_to(vp == vp_expr)                              # contact equality: the puck is sent along n, turned by the friction
                     # Coarse post-impact model (Section 4)
-                    opti.subject_to(zeta * vp[0] == vp[0] - gam * (P.x_g - x_c)) # define zeta
+                    opti.subject_to(zeta * vp[0] == vp[0] - gam * (xbar - x_c))  # define zeta
                     opti.subject_to(v_n >= P.v_min)                             # v_n = (v_R - v_p) . n, robot must move toward the puck
-                    opti.subject_to(aim <= hbar * vp[0])
-                    opti.subject_to(-aim <= hbar * vp[0])                       # because of absolute value.
+                    opti.subject_to(aim <= mouth)
+                    opti.subject_to(-aim <= mouth)                              # because of absolute value.
                     opti.subject_to(vp[0] >= P.eps)
                     opti.subject_to(opti.bounded(ZETA_MIN, zeta, 1.0))
                     rows = ca.vertcat(rows, x_stop - x_hi)
+                    if regime_rows.numel():
+                        opti.subject_to(regime_rows <= s_reg)
+                    opti.subject_to(s_reg >= 0)
                     if P.t_clear > 0:
                         rows = ca.vertcat(rows, clear_rows)
                 opti.subject_to(rows <= s_box[k - 1]) # soft constraints
@@ -197,9 +222,10 @@ class ShotNLP:
             J_u += T[k] * ca.sumsqr(ub)
             J_du += ca.sumsqr(ub - (u_prev if k == 0 else U_last[k - 1]) / umax)
 
-        T_B = -ca.log(zeta) / gam if gam >= GAMMA_EPS else (P.x_g - x_c) / vp[0]
-        # Aim error on the goal line: the unfolded one, unstretched by e_w^k = h_eff / h_bar
-        e_aim = ((y_c - ybar) + (P.x_g - x_c) * vp[1] / vp[0]) * (P.h_eff / hbar)
+        T_B = -ca.log(zeta) / gam if gam >= GAMMA_EPS else (xbar - x_c) / vp[0]
+        # Aim error on the goal line: the unfolded one, unstretched by e_w^k = h_eff / h_bar. With wall friction
+        # the true one is aim / mouth * h_eff, larger by hbar v+_x / mouth; not used: mouth may be <= 0 at an iterate
+        e_aim = aim / vp[0] * (P.h_eff / hbar)
 
         terms = {
             "u": P.w_u / N * J_u,
@@ -208,6 +234,7 @@ class ShotNLP:
             "T": P.w_T * T_B / P.T_ref,
             "aim": P.w_a * (e_aim / P.h_eff) ** 2, # more freedom if we remove it
             "slack": P.w_slack * (ca.sum1(ca.vertcat(*s_box)) + ca.sum1(ca.vertcat(*s_av))),
+            "regime": P.w_regime * s_reg,
         }
         J = sum(terms.values())
         opti.minimize(J)
@@ -224,12 +251,13 @@ class ShotNLP:
         self.g_fun = ca.Function("g", [w, p], [opti.g]).expand()
         self.grad_f_fun = ca.Function("grad_f", [w, p], [ca.gradient(J, w)]).expand()
         self.jac_g_fun = ca.Function("jac_g", [w, p], [ca.jacobian(opti.g, w)]).expand()
-        self.viol_fun = ca.Function("viol", [w, p], [ca.vertcat(*box_viol), ca.vertcat(*av_viol)]).expand()
+        reg_viol = ca.mmax(ca.vertcat(regime_rows, 0))
+        self.viol_fun = ca.Function("viol", [w, p], [ca.vertcat(*box_viol), ca.vertcat(*av_viol), reg_viol]).expand()
 
         # Indices of each block in w: the blocks evaluated at w = (0, 1, ..., nw-1); numpy indexing is
         # ~40x faster than calling a CasADi Function per pack/unpack
         blocks = {"X": ca.hcat(X), "U": ca.hcat(U), "T": ca.vertcat(*T), "U_last": ca.hcat(U_last), "phi": ph,
-                  "vp": vp, "zeta": zeta, "s_box": ca.vertcat(*s_box), "s_av": ca.vertcat(*s_av)}
+                  "vp": vp, "zeta": zeta, "s_box": ca.vertcat(*s_box), "s_av": ca.vertcat(*s_av), "s_reg": s_reg}
         index = ca.Function("index", [w], list(blocks.values()))(np.arange(self.nw))
         self.idx = {name: np.array(i, dtype=int).squeeze(axis=1) if i.size2() == 1 else np.array(i, dtype=int)
                     for name, i in zip(blocks, index)}
@@ -270,7 +298,8 @@ class ShotNLP:
     def unpack(self, w):
         i = self.idx
         return {"X": w[i["X"]], "U": w[i["U"]], "tf": float(w[i["T"][-1]]), "phi": float(w[i["phi"][0]]),
-                "vp": w[i["vp"]], "zeta": float(w[i["zeta"][0]]), "s_box": w[i["s_box"]], "s_av": w[i["s_av"]]}
+                "vp": w[i["vp"]], "zeta": float(w[i["zeta"][0]]), "s_box": w[i["s_box"]], "s_av": w[i["s_av"]],
+                "s_reg": w[i["s_reg"]]}
 
     def pack(self, X, U, tf, phi, vp, zeta, s_box=None, s_av=None):
         """The copies of t_f and U[k-1] take the values of the originals."""
@@ -283,20 +312,21 @@ class ShotNLP:
                 w[self.idx[name]] = value
         return w
 
-    def make_params(self, x0, u_prev, ybar, hbar, q0, v0):
-        """x0: robot state (x, y, vx, vy); u_prev: last input (a_x, a_y); (ybar, hbar): the virtual goal
-        (shot_selector.virtual_goal); (q0, v0): puck state now."""
+    def make_params(self, x0, u_prev, goal, q0, v0):
+        """x0: robot state (x, y, vx, vy); u_prev: last input (a_x, a_y); goal: the virtual goal
+        (ybar, hbar, xbar, hs, s, beta) of shot_selector.virtual_goal; (q0, v0): puck state now."""
         return np.concatenate([
-            np.asarray(x0, dtype=float), np.asarray(u_prev, dtype=float), [ybar, hbar],
+            np.asarray(x0, dtype=float), np.asarray(u_prev, dtype=float), np.asarray(goal, dtype=float),
             np.asarray(q0, dtype=float), np.asarray(v0, dtype=float),
         ])
 
     def init_slacks(self, w, p):
         """Set the slacks of an initial guess to its actual violations (feasible w.r.t. the soft rows)."""
-        box, av = self.viol_fun(w, p)
+        box, av, reg = self.viol_fun(w, p)
         w = w.copy()
         w[self.idx["s_box"]] = np.maximum(np.array(box).ravel(), 0.0)
         w[self.idx["s_av"]] = np.maximum(np.array(av).ravel(), 0.0)
+        w[self.idx["s_reg"]] = max(float(reg), 0.0)
         return w
 
     ########################
@@ -314,12 +344,13 @@ class ShotNLP:
         U = sol.U[:, zoh_interval(mids, sol.tf / N, N)]
         return self.pack(X, U, tf_new, sol.phi, sol.vp, sol.zeta)
 
-    def cold_guess(self, xR, puck, ybar, tf):
+    def cold_guess(self, xR, puck, goal, tf):
         """Closed-form guess: virtual-goal aim, inverted impact and a Hermite cubic (Section 7)."""
         P = self.P
         N = P.N
         p_c, v_minus = puck.state_at(tf)
-        goal = np.array([P.x_g, ybar])
+        ybar, xbar = goal[0], goal[2]
+        goal = np.array([xbar, ybar])
         d = (goal - p_c) / np.linalg.norm(goal - p_c)
         n, v_n, phi = invert(P.sigma_init, d, v_minus, P.kappa)
         p_f = p_c - (P.r_R + P.r_p) * n
@@ -347,7 +378,7 @@ class ShotNLP:
 
         _, vp, _ = impact(v_f, v_minus, n, P.kappa, P.m_p / P.m_R, P.mu, P.e)
         vp = np.array([max(vp[0], P.eps), vp[1]])
-        zeta = float(np.clip(1.0 - P.gamma * (P.x_g - p_c[0]) / vp[0], ZETA_MIN, 1.0))
+        zeta = float(np.clip(1.0 - P.gamma * (xbar - p_c[0]) / vp[0], ZETA_MIN, 1.0))
         return self.pack(X, U, tf, phi, vp, zeta)
 
     #############
@@ -373,7 +404,7 @@ class ShotNLP:
         w = np.array(res[0]).ravel()
         cost, viol = float(res[1]), float(np.max([0.0, float(res[2])]))  # np.max keeps NaN, Python's max drops it
         parts = self.unpack(w)
-        slack = float(max(np.max(parts["s_box"]), np.max(parts["s_av"]), 0.0))
+        slack = float(max(np.max(parts["s_box"]), np.max(parts["s_av"]), np.max(parts["s_reg"]), 0.0))
         valid = bool(converged and np.isfinite(cost) and viol <= P.valid_tol and slack <= P.valid_tol)
 
         terms = dict(zip(self.term_names, np.array(self.terms_fun(w, p)).ravel()))
