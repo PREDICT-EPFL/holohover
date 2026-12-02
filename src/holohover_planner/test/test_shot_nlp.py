@@ -4,7 +4,7 @@ scenarios of python-sim's config.json given in its world frame (table frame + (X
 import numpy as np
 import pytest
 
-from holohover_planner.shot_mpc.model import predict
+from holohover_planner.shot_mpc.model import impact, predict, spin_slip
 from holohover_planner.shot_mpc.shot_selector import ShotSelector, virtual_goal
 
 # (robot1, puck): x, y, vx, vy in python-sim's world frame
@@ -95,3 +95,21 @@ def test_pool_matches_serial(P, frame, nlp):
             assert a.key == b.key and np.array_equal(a.sol.w, b.sol.w)
     finally:
         pooled_nlp.pool.close()
+
+
+def test_spin_in_the_contact_equality(P, frame, nlp):
+    """A spinning puck: the plan's post-impact velocity is the impact with the spins' slip, and the plan aims
+    differently from the one without spin."""
+    xR, puck = _planner_setup(P, frame, "incoming")
+    plans = {}
+    for spin in ((0.0, 0.0), (15.0, 1.0)):
+        sel = ShotSelector(P, nlp)
+        plan = sel.update(0.0, xR, np.zeros(2), puck, outer=True, spin=spin)
+        assert plan is not None and plan.sol.valid, sel.logs[-1].results
+        sol = plan.sol
+        n = np.array([np.cos(sol.phi), np.sin(sol.phi)])
+        _, vp, _ = impact(sol.X[2:4, -1], puck.state_at(sol.tf)[1], n, P.kappa, P.m_p / P.m_R, P.mu, P.e,
+                          spin_slip(*spin, P))
+        assert np.allclose(vp, sol.vp, atol=1e-4)
+        plans[spin] = plan
+    assert abs(plans[(0.0, 0.0)].sol.phi - plans[(15.0, 1.0)].sol.phi) > 1e-3

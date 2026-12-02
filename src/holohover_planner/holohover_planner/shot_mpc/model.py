@@ -123,11 +123,12 @@ def smooth_clip(x, a, delta=CLIP_SMOOTH):
     return 0.5 * (sqrt((x + a) ** 2 + delta**2) - sqrt((x - a) ** 2 + delta**2))
 
 
-def impact(v_R, v_p, n, kap, mass_ratio, mu=0.0, e=0.0):
+def impact(v_R, v_p, n, kap, mass_ratio, mu=0.0, e=0.0, slip=0.0):
     """
     Robot-puck impact along the contact normal n, with Coulomb friction; returns (v_n, v_p_plus, v_R_plus).
 
-        v_n  = (v_R - v_p) . n,   u_t = (v_R - v_p) . t,   t = n turned by +90 deg
+        v_n  = (v_R - v_p) . n,   u_t = (v_R - v_p) . t + slip,   t = n turned by +90 deg
+        slip = r_R w_R + r_p w_p (spin_slip): the spins' share of the sliding speed at the contact point
         f    = clip(u_t / (3 (1 + e)), -mu v_n, mu v_n)
         v_p+ = v_p + kappa (v_n n + f t)
         v_R+ = v_R - kappa (m_p / m_R) (v_n n + f t),   kappa = (1 + e) m_R / (m_R + m_p)
@@ -144,12 +145,25 @@ def impact(v_R, v_p, n, kap, mass_ratio, mu=0.0, e=0.0):
         v_p_plus = _vec2(v_p[0] + kap * v_n * n[0], v_p[1] + kap * v_n * n[1])
         v_R_plus = _vec2(v_R[0] - kap * mass_ratio * v_n * n[0], v_R[1] - kap * mass_ratio * v_n * n[1])
         return v_n, v_p_plus, v_R_plus
-    u_t = -(v_R[0] - v_p[0]) * n[1] + (v_R[1] - v_p[1]) * n[0]
+    u_t = -(v_R[0] - v_p[0]) * n[1] + (v_R[1] - v_p[1]) * n[0] + slip
     f = smooth_clip(u_t / (3 * (1 + e)), mu * v_n)
     j_x, j_y = v_n * n[0] - f * n[1], v_n * n[1] + f * n[0]  # v_n n + f t
     v_p_plus = _vec2(v_p[0] + kap * j_x, v_p[1] + kap * j_y)
     v_R_plus = _vec2(v_R[0] - kap * mass_ratio * j_x, v_R[1] - kap * mass_ratio * j_y)
     return v_n, v_p_plus, v_R_plus
+
+
+def spin_slip(w_p, w_R, P):
+    """The spins' share of the sliding speed (robot minus puck) along t at the contact point: the robot's
+    contact point r_R n moves by w_R r_R t, the puck's -r_p n by -w_p r_p t (w: rad/s, counterclockwise;
+    the same in the table and planner frames, a rotation by pi or a translation)."""
+    return P.r_R * w_R + P.r_p * w_p
+
+
+def gate_spin(w, P):
+    """A measured spin as the planner uses it: 0 if spin_gate is 0 (spin off) or |w| above it (an OptiTrack
+    orientation flip: the puck EKF spikes to 25-160 rad/s, real spins stay under ~18)."""
+    return float(w) if P.spin_gate > 0 and abs(w) <= P.spin_gate else 0.0
 
 
 def invert(sigma, d, v_p_minus, kap):

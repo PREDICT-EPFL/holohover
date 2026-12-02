@@ -39,7 +39,7 @@ _SHOT_MPC_KEYS = {
     "w_a": "weights.w_a", "w_slack": "weights.w_slack", "w_regime": "weights.w_regime",
     "outer_hz": "rates.outer_hz", "inner_hz": "rates.inner_hz", "t_commit": "t_commit",
     "t_stop_replan": "t_stop_replan", "plan_expiry": "plan_expiry", "contact_cooldown": "contact_cooldown",
-    "sigma_init": "sigma_init", "n_tf_seeds": "n_tf_seeds",
+    "sigma_init": "sigma_init", "n_tf_seeds": "n_tf_seeds", "spin_gate": "spin_gate",
     "max_iter": "fatrop.max_iter", "tol": "fatrop.tol", "valid_tol": "fatrop.valid_tol",
 }
 
@@ -76,6 +76,7 @@ class ShotParams:
     K: int
     e: float  # robot-puck restitution
     mu: float  # robot-puck Coulomb friction
+    spin_gate: float  # rad/s: measured puck and robot spins in the impact, |w| above it taken as 0 (0: spin off)
     goal_margin: float
     v_min: float
     eps: float

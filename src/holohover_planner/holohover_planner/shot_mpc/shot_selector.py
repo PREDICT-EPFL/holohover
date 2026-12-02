@@ -131,11 +131,11 @@ class SelectorLog:
 ##########################
 ### One sequence P(B)  ###
 ##########################
-def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm):
+def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm, spin=(0.0, 0.0)):
     """
     Solve P(B) for one B = (s, k), with t_lo <= t_f <= t_hi: warm start from
     warm = (Solution, t0) of B's stored plan if there is one; if not, or if it fails,
-    cold starts with t_f seeds, keeping the cheapest valid one. Returns (best Solution
+    cold starts with t_f seeds, keeping the cheapest valid one. spin: (w_p, w_R) of ShotNLP.make_params. Returns (best Solution
     or None, wall time of all its solves, start), start being "warm", "cold" or "warm+cold"
     (the warm start failed) for the solves run (None if none). Free of selector state,
     so that it can run in a worker process (solve_pool).
@@ -145,7 +145,7 @@ def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm):
     t_spent = 0.0  # all solves for this key, including every cold seed
     start = None
     goal = virtual_goal(*key, P)
-    p = nlp.make_params(xR, u_prev, goal, puck.q, puck.v)
+    p = nlp.make_params(xR, u_prev, goal, puck.q, puck.v, spin)
     if warm is not None:
         sol, t0 = warm
         w0 = nlp.warm_guess(sol, t_now - t0, xR, t_lo, t_hi)
@@ -158,7 +158,7 @@ def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm):
         n_seeds = max(1, P.n_tf_seeds)
         seeds = np.linspace(t_lo, t_hi, n_seeds + 2)[1:-1] if n_seeds > 1 else [0.5 * (t_lo + t_hi)]
         for tf0 in seeds:
-            w0 = nlp.init_slacks(nlp.cold_guess(xR, puck, goal, tf0), p)
+            w0 = nlp.init_slacks(nlp.cold_guess(xR, puck, goal, tf0, spin), p)
             sol = nlp.solve(w0, p, t_lo, t_hi, cold=True)
             t_spent += sol.t_wall
             if best is None or (sol.valid and (not best.valid or sol.cost < best.cost)):
@@ -194,7 +194,7 @@ class ShotSelector:
         x_hi = puck.state_at(t_hi)[0][0]
         return min(x_lo, x_hi) <= self.P.x_mid + self.P.r_p
 
-    def _solve_keys(self, keys, t_now, xR, u_prev, puck, log):
+    def _solve_keys(self, keys, t_now, xR, u_prev, puck, log, spin):
         """solve_sequence of every key: {key: (best Solution or None, t_spent, start)}, empty if no shot
         is possible (log.skip says why). Several keys run in parallel in nlp.pool when started (log.parallel)."""
         # t_min <= t_f <= min(t_max, tau1): strike before the puck's next wall hit (Section 5)
@@ -209,7 +209,7 @@ class ShotSelector:
         for key in keys:
             plan = self.store.get(key)
             warm = (plan.sol, plan.t0) if plan is not None else None
-            tasks.append((key, t_now, xR, u_prev, puck, t_lo, t_hi, warm))
+            tasks.append((key, t_now, xR, u_prev, puck, t_lo, t_hi, warm, spin))
         log.parallel = self.nlp.pool is not None and len(tasks) > 1
         if log.parallel:
             results = self.nlp.pool.map(solve_sequence, tasks)
@@ -217,11 +217,12 @@ class ShotSelector:
             results = [solve_sequence(self.nlp, *task) for task in tasks]
         return dict(zip(keys, results))
 
-    def update(self, t_now, xR, u_prev, puck, outer=True, commit_key=None):
+    def update(self, t_now, xR, u_prev, puck, outer=True, commit_key=None, spin=(0.0, 0.0)):
         """
         One planning update. With outer=True every sequence is solved and the one with
         the lowest inner cost J*(B) is selected; otherwise only the current (or committed)
-        sequence is re-solved. xR = (x, y, vx, vy), u_prev = (a_x, a_y), puck: PuckFlight.
+        sequence is re-solved. xR = (x, y, vx, vy), u_prev = (a_x, a_y), puck: PuckFlight,
+        spin = (w_p, w_R) the puck's and robot's spins (rad/s, already gated: model.gate_spin).
         Returns the chosen valid Plan or None.
         """
         t_start = time.perf_counter()
@@ -233,7 +234,7 @@ class ShotSelector:
         else:
             keys, log.kind = [self.key_prev], "inner"
 
-        results = self._solve_keys(keys, t_now, xR, u_prev, puck, log)
+        results = self._solve_keys(keys, t_now, xR, u_prev, puck, log, tuple(spin))
         chosen = None
         for key in keys:
             sol, t_spent, start = results.get(key, (None, 0.0, None))

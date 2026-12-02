@@ -25,8 +25,8 @@ detection misreads these copies, so the counts are given by hand.
   (x_bar: the goal image's x, x_g without wall friction)
 - s_box, s_av, s_reg: L1 slacks of the soft table/own-half, puck-avoidance and wall-regime constraints
 
-Parameters p = (x0_hat, u_prev, y_bar, h_bar, x_bar, h_s, s, beta, q0, v0), with (q0, v0) the puck state at the
-planning instant, and the window [t_lo, t_hi] of t_f. The puck flies freely up to the impact,
+Parameters p = (x0_hat, u_prev, y_bar, h_bar, x_bar, h_s, s, beta, q0, v0, w_p, w_R), with (q0, v0) the puck state at the
+planning instant and (w_p, w_R) the puck's and the robot's spins (rad/s, held to the impact), and the window [t_lo, t_hi] of t_f. The puck flies freely up to the impact,
 since t_f <= tau1 (Section 1).
 
 Initial guesses w0 (Section 7): the previous solution shifted to now (warm), or a
@@ -39,7 +39,8 @@ from dataclasses import dataclass
 import numpy as np
 import casadi as ca
 
-from .model import CLIP_SMOOTH, GAMMA_EPS, discrete_matrices, flight_phi, free_flight, impact, invert, zoh_interval
+from .model import (CLIP_SMOOTH, GAMMA_EPS, discrete_matrices, flight_phi, free_flight, impact, invert, spin_slip,
+                    zoh_interval)
 from .solve_pool import SolvePool
 
 NX, NU = 4, 2  # robot state (x, y, vx, vy) and input (a_x, a_y)
@@ -115,9 +116,11 @@ class ShotNLP:
         beta = opti.parameter()  # cone of the later bounces' sliding, v+_x >= beta |v+_y| (0: none)
         q0 = opti.parameter(2)   # puck position at the planning instant
         v0 = opti.parameter(2)   # puck velocity at the planning instant
+        w_p = opti.parameter()   # puck spin, rad/s: constant in the free flight up to the impact
+        w_R = opti.parameter()   # robot spin, rad/s: the planner does not plan the heading, held at its measure
         t_lo = opti.parameter()  # window of t_f
         t_hi = opti.parameter()
-        p = ca.vertcat(x0, u_prev, ybar, hbar, xbar, hs, s_w, beta, q0, v0)
+        p = ca.vertcat(x0, u_prev, ybar, hbar, xbar, hs, s_w, beta, q0, v0, w_p, w_R)
         self.np_ = p.numel() # numel = nummber of elements
 
         def puck_at(t):
@@ -134,7 +137,8 @@ class ShotNLP:
         # Impact at t_f (Section 3)
         p_c, v_minus = puck_at(tf)
         n = ca.vertcat(ca.cos(ph), ca.sin(ph))
-        v_n, vp_expr, vR_plus = impact(X[N][2:4], v_minus, n, P.kappa, P.m_p / P.m_R, P.mu, P.e) # vp_expr is the post-impact puck velocity expression
+        v_n, vp_expr, vR_plus = impact(X[N][2:4], v_minus, n, P.kappa, P.m_p / P.m_R, P.mu, P.e,
+                                     spin_slip(w_p, w_R, P)) # vp_expr is the post-impact puck velocity expression
 
         x_c, y_c = p_c[0], p_c[1]
         aim = (y_c - ybar) * vp[0] + (xbar - x_c) * vp[1]               # equation of section 4 to make sure we score a goal
@@ -145,8 +149,8 @@ class ShotNLP:
         a, b = vp[0], s_w * vp[1]
         lam = 3 * P.mu_w * (1 + P.e_w)  # stick threshold on |u_t| / |u_n| (kappa = 1/2)
         # r omega+ of the hit: the tangential impulse kappa f t spins the puck by -2 kappa f / r
-        # shortcut: the puck's spin before the hit is taken as 0; pass the measured one if hits come spinning
-        r_w = -2 * ((vp[0] - v_minus[0]) * -n[1] + (vp[1] - v_minus[1]) * n[0])
+        # plus its spin before the hit
+        r_w = P.r_p * w_p - 2 * ((vp[0] - v_minus[0]) * -n[1] + (vp[1] - v_minus[1]) * n[0])
         adverse = 0.5 * (s_w * r_w + ca.sqrt((s_w * r_w) ** 2 + CLIP_SMOOTH**2))  # smooth max(0, s r omega+)
         regime_rows = ca.vertcat(
             # first bounce: (a - lam b) decayed to the wall (b - gamma d0, times b) beats the adverse spin
@@ -312,12 +316,13 @@ class ShotNLP:
                 w[self.idx[name]] = value
         return w
 
-    def make_params(self, x0, u_prev, goal, q0, v0):
+    def make_params(self, x0, u_prev, goal, q0, v0, spin=(0.0, 0.0)):
         """x0: robot state (x, y, vx, vy); u_prev: last input (a_x, a_y); goal: the virtual goal
-        (ybar, hbar, xbar, hs, s, beta) of shot_selector.virtual_goal; (q0, v0): puck state now."""
+        (ybar, hbar, xbar, hs, s, beta) of shot_selector.virtual_goal; (q0, v0): puck state now;
+        spin: (w_p, w_R), the puck's and the robot's spins now (rad/s, model.gate_spin)."""
         return np.concatenate([
             np.asarray(x0, dtype=float), np.asarray(u_prev, dtype=float), np.asarray(goal, dtype=float),
-            np.asarray(q0, dtype=float), np.asarray(v0, dtype=float),
+            np.asarray(q0, dtype=float), np.asarray(v0, dtype=float), np.asarray(spin, dtype=float),
         ])
 
     def init_slacks(self, w, p):
@@ -344,7 +349,7 @@ class ShotNLP:
         U = sol.U[:, zoh_interval(mids, sol.tf / N, N)]
         return self.pack(X, U, tf_new, sol.phi, sol.vp, sol.zeta)
 
-    def cold_guess(self, xR, puck, goal, tf):
+    def cold_guess(self, xR, puck, goal, tf, spin=(0.0, 0.0)):
         """Closed-form guess: virtual-goal aim, inverted impact and a Hermite cubic (Section 7)."""
         P = self.P
         N = P.N
@@ -376,7 +381,7 @@ class ShotNLP:
         umax = P.u_max[:NU, None]
         U = np.clip(acc_m + P.gamma * vel_m, -umax, umax)
 
-        _, vp, _ = impact(v_f, v_minus, n, P.kappa, P.m_p / P.m_R, P.mu, P.e)
+        _, vp, _ = impact(v_f, v_minus, n, P.kappa, P.m_p / P.m_R, P.mu, P.e, spin_slip(*spin, P))
         vp = np.array([max(vp[0], P.eps), vp[1]])
         zeta = float(np.clip(1.0 - P.gamma * (xbar - p_c[0]) / vp[0], ZETA_MIN, 1.0))
         return self.pack(X, U, tf, phi, vp, zeta)

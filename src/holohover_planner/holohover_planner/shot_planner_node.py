@@ -57,7 +57,7 @@ def stamp_s(stamp):
 def body(msg):
     """A HolohoverStateStamped as a Body (table frame)."""
     s = msg.state_msg
-    return Body(stamp_s(msg.header.stamp), s.x, s.y, s.v_x, s.v_y)
+    return Body(stamp_s(msg.header.stamp), s.x, s.y, s.v_x, s.v_y, s.w_z)
 
 
 def candidate_msg(name, c):
