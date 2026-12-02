@@ -53,6 +53,8 @@
       delta: 0.01
       t_clear: 0.015
       t_react: 0.01
+      wall_clearance: 0.03   # m, soft: the robot's edge stays this far from the walls' faces, over the plan and at
+                             # t_clear after the impact. The real table's rim: the puck passes under it, the robot not
       t_ref: 0.5
       T_ref: 1.0
       weights:
@@ -62,6 +64,8 @@
         w_T: 1.0
         w_a: 1.0
         w_slack: 1000.0
+        w_wall: 100.0        # 1/m per node, L1 slack of the wall clearance; not in the validity check (a robot
+                             # already in the band still gets plans)
         w_regime: 1000.0     # wall-regime rows (m^2/s^2 and m/s): every bounce slides forward; a plan is valid
                              # only with their slack under fatrop.valid_tol, like the other slacks
       rates:

@@ -10,8 +10,8 @@ of one stage k, except the dynamics, which link stage k to stage k+1. The variab
 are declared stage by stage, and their counts per stage given to Fatrop (nx, nu, ng): state of
 stage k, then its controls; dynamics out of stage k, then its path rows, the bounds included.
     stage 0:        x_0, t_f, u_0
-    stage 0<k<N:    x_k, t_f, u_{k-1}, u_k, s_box[k-1], s_av[k-1]
-    stage N:        x_N, t_f, phi, v+, zeta, s_reg, s_box[N-1]
+    stage 0<k<N:    x_k, t_f, u_{k-1}, u_k, s_box[k-1], s_av[k-1], s_wall[k-1]
+    stage N:        x_N, t_f, phi, v+, zeta, s_box[N-1], s_reg, s_wall[N-1]
 There are no global variables and the cost is stage-wise, hence t_f copied into every stage's
 state (dynamics t_f -> t_f) and u_{k-1} too, for the rate term. Fatrop's automatic structure
 detection misreads these copies, so the counts are given by hand.
@@ -24,6 +24,9 @@ detection misreads these copies, so the counts are given by hand.
   reach constraint gamma (x_bar - x_c) < v+_x, and T_B = -ln(zeta) / gamma is always defined
   (x_bar: the goal image's x, x_g without wall friction)
 - s_box, s_av, s_reg: L1 slacks of the soft table/own-half, puck-avoidance and wall-regime constraints
+- s_wall: L1 slack of the wall clearance (robot at least wall_clearance from the walls' faces: the real table's
+  rim, which the puck passes under and the robot does not). Penalised by w_wall but left out of the validity
+  check, so a robot already inside the band still gets plans
 
 Parameters p = (x0_hat, u_prev, y_bar, h_bar, x_bar, h_s, s, beta, q0, v0, w_p, w_R), with (q0, v0) the puck state at the
 planning instant and (w_p, w_R) the puck's and the robot's spins (rad/s, held to the impact), and the window [t_lo, t_hi] of t_f. The puck flies freely up to the impact,
@@ -80,7 +83,7 @@ class ShotNLP:
         ##########################################
         ### Decision variables, stage by stage ###
         ##########################################
-        X, T, U, U_last, s_box, s_av = [], [], [], [], [], []
+        X, T, U, U_last, s_box, s_av, s_wall = [], [], [], [], [], [], []
         nx, nu = [], []  # Fatrop's stage sizes
         for k in range(N + 1):
             X.append(opti.variable(NX))           # robot state
@@ -100,7 +103,9 @@ class ShotNLP:
                 s_av.append(opti.variable())      # L1 slack of the soft puck-avoidance row
             if k == N:
                 s_reg = opti.variable()           # L1 slack of the soft wall-regime rows
-            nu.append((NU if k < N else 5) + (k > 0) + (0 < k < N))
+            if k > 0:
+                s_wall.append(opti.variable())    # L1 slack of the wall-clearance rows
+            nu.append((NU if k < N else 5) + 2 * (k > 0) + (0 < k < N))
         tf = T[N]  # the impact rows live in stage N
 
         ##################
@@ -164,6 +169,10 @@ class ShotNLP:
         box_viol = [] # log constraint violation
         p_clear = X[N][0:2] + vR_plus * flight_phi(P.t_clear, gam)   # position of the robot at t_clear after impact
         clear_rows = ca.vertcat(P.r_R - p_clear[0], p_clear[1] - y_hi, -y_hi - p_clear[1]) # condition p_clear[0] >= r_R and |p_clear[1]| <= y_hi
+        # Soft wall clearance (nodes 1..N, and the robot at t_clear after the impact): not closer than wall_clearance
+        x_lo_c = P.r_R + P.wall_clearance
+        y_hi_c = y_hi - P.wall_clearance
+        wall_viol = []
         x_stop = X[N][0] + vR_plus[0] * P.t_react + vR_plus[0] * ca.fabs(vR_plus[0]) / (2 * P.u_max[0]) # furthest x the robot can reach after t_clear if it brakes at max acceleration, so it can stop before the wall
 
         # Soft puck avoidance before impact (nodes 1..N-1).
@@ -206,6 +215,11 @@ class ShotNLP:
                 opti.subject_to(rows <= s_box[k - 1]) # soft constraints
                 opti.subject_to(s_box[k - 1] >= 0)
                 box_viol.append(ca.mmax(rows)) # log the max violation
+                walls = [X[k][0:2]] + ([p_clear] if k == N and P.t_clear > 0 else [])
+                wall_rows = ca.vertcat(*[ca.vertcat(x_lo_c - q[0], q[1] - y_hi_c, -y_hi_c - q[1]) for q in walls])
+                opti.subject_to(wall_rows <= s_wall[k - 1])
+                opti.subject_to(s_wall[k - 1] >= 0)
+                wall_viol.append(ca.mmax(wall_rows))
                 if k < N:
                     pp, _ = puck_at(k * T[k] / N)
                     row = (d_min**2 - ca.sumsqr(X[k][0:2] - pp)) / (2 * d_min)
@@ -239,6 +253,7 @@ class ShotNLP:
             "aim": P.w_a * (e_aim / P.h_eff) ** 2, # more freedom if we remove it
             "slack": P.w_slack * (ca.sum1(ca.vertcat(*s_box)) + ca.sum1(ca.vertcat(*s_av))),
             "regime": P.w_regime * s_reg,
+            "wall": P.w_wall * ca.sum1(ca.vertcat(*s_wall)),
         }
         J = sum(terms.values())
         opti.minimize(J)
@@ -256,12 +271,14 @@ class ShotNLP:
         self.grad_f_fun = ca.Function("grad_f", [w, p], [ca.gradient(J, w)]).expand()
         self.jac_g_fun = ca.Function("jac_g", [w, p], [ca.jacobian(opti.g, w)]).expand()
         reg_viol = ca.mmax(ca.vertcat(regime_rows, 0))
-        self.viol_fun = ca.Function("viol", [w, p], [ca.vertcat(*box_viol), ca.vertcat(*av_viol), reg_viol]).expand()
+        self.viol_fun = ca.Function("viol", [w, p], [ca.vertcat(*box_viol), ca.vertcat(*av_viol), reg_viol,
+                                                    ca.vertcat(*wall_viol)]).expand()
 
         # Indices of each block in w: the blocks evaluated at w = (0, 1, ..., nw-1); numpy indexing is
         # ~40x faster than calling a CasADi Function per pack/unpack
         blocks = {"X": ca.hcat(X), "U": ca.hcat(U), "T": ca.vertcat(*T), "U_last": ca.hcat(U_last), "phi": ph,
-                  "vp": vp, "zeta": zeta, "s_box": ca.vertcat(*s_box), "s_av": ca.vertcat(*s_av), "s_reg": s_reg}
+                  "vp": vp, "zeta": zeta, "s_box": ca.vertcat(*s_box), "s_av": ca.vertcat(*s_av), "s_reg": s_reg,
+                  "s_wall": ca.vertcat(*s_wall)}
         index = ca.Function("index", [w], list(blocks.values()))(np.arange(self.nw))
         self.idx = {name: np.array(i, dtype=int).squeeze(axis=1) if i.size2() == 1 else np.array(i, dtype=int)
                     for name, i in zip(blocks, index)}
@@ -303,7 +320,7 @@ class ShotNLP:
         i = self.idx
         return {"X": w[i["X"]], "U": w[i["U"]], "tf": float(w[i["T"][-1]]), "phi": float(w[i["phi"][0]]),
                 "vp": w[i["vp"]], "zeta": float(w[i["zeta"][0]]), "s_box": w[i["s_box"]], "s_av": w[i["s_av"]],
-                "s_reg": w[i["s_reg"]]}
+                "s_reg": w[i["s_reg"]], "s_wall": w[i["s_wall"]]}
 
     def pack(self, X, U, tf, phi, vp, zeta, s_box=None, s_av=None):
         """The copies of t_f and U[k-1] take the values of the originals."""
@@ -327,11 +344,12 @@ class ShotNLP:
 
     def init_slacks(self, w, p):
         """Set the slacks of an initial guess to its actual violations (feasible w.r.t. the soft rows)."""
-        box, av, reg = self.viol_fun(w, p)
+        box, av, reg, wall = self.viol_fun(w, p)
         w = w.copy()
         w[self.idx["s_box"]] = np.maximum(np.array(box).ravel(), 0.0)
         w[self.idx["s_av"]] = np.maximum(np.array(av).ravel(), 0.0)
         w[self.idx["s_reg"]] = max(float(reg), 0.0)
+        w[self.idx["s_wall"]] = np.maximum(np.array(wall).ravel(), 0.0)
         return w
 
     ########################

@@ -113,3 +113,27 @@ def test_spin_in_the_contact_equality(P, frame, nlp):
         assert np.allclose(vp, sol.vp, atol=1e-4)
         plans[spin] = plan
     assert abs(plans[(0.0, 0.0)].sol.phi - plans[(15.0, 1.0)].sol.phi) > 1e-3
+
+
+@pytest.mark.parametrize("scenario", list(SCENARIOS))
+def test_wall_clearance(P, frame, nlp, scenario):
+    """The plan keeps the robot's edge wall_clearance from the walls' faces (soft, met when it can be)."""
+    xR, puck = _planner_setup(P, frame, scenario)
+    sel = ShotSelector(P, nlp)
+    plan = sel.update(0.0, xR, np.zeros(2), puck, outer=True)
+    assert plan is not None and plan.sol.valid
+    X = plan.sol.X[:, 1:]
+    assert X[0].min() >= P.r_R + P.wall_clearance - 1e-3
+    assert np.abs(X[1]).max() <= 0.5 * P.W - P.r_R - P.wall_clearance + 1e-3
+
+
+def test_start_inside_the_clearance_band_still_plans(P, frame, nlp):
+    """A robot 1 cm from wall L (inside the 3 cm band): the plan is still valid and leaves the band."""
+    xR, puck = _planner_setup(P, frame, "incoming")
+    xR = xR.copy()
+    xR[1] = 0.5 * P.W - P.r_R - 0.01
+    sel = ShotSelector(P, nlp)
+    plan = sel.update(0.0, xR, np.zeros(2), puck, outer=True)
+    assert plan is not None and plan.sol.valid, sel.logs[-1].results
+    assert plan.sol.terms["wall"] > 0  # it pays for the nodes still in the band
+    assert abs(plan.sol.X[1, -1]) <= 0.5 * P.W - P.r_R - P.wall_clearance + 1e-3

@@ -37,6 +37,7 @@ _SHOT_MPC_KEYS = {
     "t_ref": "t_ref", "T_ref": "T_ref",
     "w_u": "weights.w_u", "w_du": "weights.w_du", "w_t": "weights.w_t", "w_T": "weights.w_T",
     "w_a": "weights.w_a", "w_slack": "weights.w_slack", "w_regime": "weights.w_regime",
+    "w_wall": "weights.w_wall", "wall_clearance": "wall_clearance",
     "outer_hz": "rates.outer_hz", "inner_hz": "rates.inner_hz", "t_commit": "t_commit",
     "t_stop_replan": "t_stop_replan", "plan_expiry": "plan_expiry", "contact_cooldown": "contact_cooldown",
     "sigma_init": "sigma_init", "n_tf_seeds": "n_tf_seeds", "spin_gate": "spin_gate",
@@ -83,6 +84,7 @@ class ShotParams:
     delta: float
     t_clear: float  # post-impact wall clearance time of the robot (0 disables)
     t_react: float  # post-impact delay before the robot brakes, for the midline stop row
+    wall_clearance: float  # m, soft: the robot's edge at least this far from the walls' faces (the real table's rim)
     t_ref: float
     T_ref: float
     # Weights of the cost terms A-E (Section 5) and of the soft-constraint slacks
@@ -93,6 +95,7 @@ class ShotParams:
     w_a: float
     w_slack: float
     w_regime: float  # slack of the wall-regime rows (sliding forward at every bounce)
+    w_wall: float  # 1/m, L1 slack of the wall-clearance rows, per node
     # Closed loop
     outer_hz: float
     inner_hz: float
