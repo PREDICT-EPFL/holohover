@@ -3,7 +3,7 @@
   "dockerComposeFile": "../docker/docker-compose.yml",
   "service": "workspace",
   "runServices": ["workspace"],
-  "workspaceFolder": "/root/ros2_ws/src/holohover",
+  "workspaceFolder": "/root/ros2_ws", // src/holohover (the source) and data/ (docker/data)
   // Keep running devcontainer after closing VSCode
   // "stopCompose" to close every service on the compose file
   "shutdownAction": "none"

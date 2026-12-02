@@ -83,5 +83,9 @@ RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
     && MAKEFLAGS="-j${MAKE_JOBS}" colcon build --symlink-install \
         --parallel-workers ${COLCON_WORKERS}
 
+# /root/ros2_ws is the devcontainer's folder: src/ (mounted source) and data/ side by side.
+# data/ points at /root/data (docker/data mounted), so every /root/data path keeps working
+RUN ln -s /root/data /root/ros2_ws/data
+
 ENTRYPOINT ["/usr/local/bin/holohover-entrypoint"]
 CMD ["bash"]
