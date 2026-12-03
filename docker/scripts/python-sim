@@ -8,4 +8,4 @@ DIR=/root/ros2_ws/src/holohover/holohover_simulator/python-sim
 # The venv's python directly, not `uv run`: uv would rebuild the editable holohover_planner/control at
 # every start (needs the network). After a change of pyproject.toml/uv.lock, rebuild the image.
 cd "$DIR" || exit 1
-exec env -u PYTHONPATH /opt/python-sim-venv/bin/python main.py "$@"
+exec env -u PYTHONPATH PYTHON_SIM_CMD=python-sim /opt/python-sim-venv/bin/python main.py "$@"

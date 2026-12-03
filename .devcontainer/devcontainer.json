@@ -6,5 +6,21 @@
   "workspaceFolder": "/root/ros2_ws", // src/holohover (the source) and data/ (docker/data)
   // Keep running devcontainer after closing VSCode
   // "stopCompose" to close every service on the compose file
-  "shutdownAction": "none"
+  "shutdownAction": "none",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"],
+      "settings": {
+        // Python files run/debugged/tested from VS Code use the python simulator's venv (jax, casadi, ...):
+        // the system python3 has no jax ("No module named 'jax'"). Same Python 3.14 as ROS, so ROS's
+        // packages stay resolvable for the editor through extraPaths (ROS nodes still run with ros2 run/launch).
+        "python.defaultInterpreterPath": "/opt/python-sim-venv/bin/python",
+        "python.analysis.extraPaths": ["/opt/ros/lyrical/lib/python3.14/site-packages"],
+        // Testing panel: the python simulator's pytest suite
+        "python.testing.pytestEnabled": true,
+        "python.testing.cwd": "${workspaceFolder}/src/holohover/holohover_simulator/python-sim",
+        "python.testing.pytestArgs": ["tests"]
+      }
+    }
+  }
 }

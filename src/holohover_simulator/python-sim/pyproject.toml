@@ -27,3 +27,8 @@ dev = [
     "mcap>=1.3,<2",
     "pytest==9.1.1",
 ]
+
+[tool.pytest.ini_options]
+# No plugins from entry points: with ROS sourced (devcontainer terminal, VS Code's Testing panel), ROS's
+# launch_testing/ament_* pytest plugins are on PYTHONPATH and fail to import in this venv. These tests use none.
+addopts = "--disable-plugin-autoload"
