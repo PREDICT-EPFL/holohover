@@ -4,6 +4,13 @@
 #
 mocap_node:
     ros__parameters:
+        # Tracking health (msg mocap_optitrack/RigidBodyHealth, published every frame, also when tracking is lost).
+        # Per body: 'health: <topic>' turns it on; the other health_* keys are optional (defaults in brackets):
+        #   health_expected_markers       markers in the Motive asset, only reported            [0 = unknown]
+        #   health_min_markers            healthy needs at least this many markers seen          [0 = off]
+        #   health_max_mean_error         healthy needs Motive's mean marker error <= this, m    [0.005]
+        #   health_max_residual           healthy needs every marker residual <= this, m         [1.0 = off]
+        #   health_min_frames_since_lost  healthy needs this many tracked frames since re-acquiring [0 = off]
         rigid_bodies:
             '22': # <- Holohover's Streaming ID from Motive
                 pose: optitrack/h1_pose_raw
@@ -11,13 +18,25 @@ mocap_node:
                 pose: optitrack/h2_pose_raw
             '28': # <- Holohover's Streaming ID from Motive
                 pose: optitrack/h3_pose_raw
+                health: optitrack/h3_health
+                health_expected_markers: 5
+                health_max_mean_error: 0.005
             '20': # <- HolohoverTable's Streaming ID from Motive
                 pose: optitrack/table_pose_raw
+                health: optitrack/table_health
+                health_expected_markers: 4
+                health_max_mean_error: 0.005
                 tf: "true"
                 parent_frame_id: world
                 child_frame_id: table_mocap
             '56': # <- Puck's Streaming ID from Motive
                 pose: optitrack/puck_pose_raw
+                health: optitrack/puck_health
+                health_expected_markers: 10
+                health_max_mean_error: 0.005
+                health_min_markers: 0
+                health_max_residual: 1.0
+                health_min_frames_since_lost: 0
                 tf: "true"
                 parent_frame_id: world
                 child_frame_id: puck_mocap
