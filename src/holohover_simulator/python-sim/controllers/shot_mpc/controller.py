@@ -12,6 +12,8 @@ At each control step (simulation.hz):
 Contacts are the simulator's (notify_contact). The planner's last input (u_prev) is the applied one.
 """
 
+import time
+
 import numpy as np
 
 from holohover_control.plan import Plan
@@ -100,6 +102,8 @@ class ShotController:
         self.plan_history = []  # (t, label, tf) of every adopted plan
         self.plans = None  # the planner's PlanSet of the last step (None: no update), recorded for /h0/plan
         self.contact_plans = None  # the PlanSet of a contact since the last step
+        self.planner_ms = []  # wall time of each planner tick (inner update, with the outer one when due), ms
+        self.tracker_ms = []  # wall time of the controller (tracker or defence) at each step, ms
 
     @property
     def mode(self):
@@ -119,15 +123,20 @@ class ShotController:
         robot = state_world_to_table(state[0:6], self.P)
         self.plans, self.contact_plans = self.contact_plans, None
         if i % self.inner_every == 0:
+            t0 = time.perf_counter()
             puck = state_world_to_table(state[12:18], self.P)
             plans = self.planner.tick(t, Body(t, *robot[XY]), Body(t, *puck[XY]), u_prev=self.u_prev[0:2])
+            self.planner_ms.append(1e3 * (time.perf_counter() - t0))
             if plans is not None:
                 self.plans = plans
                 c = plans.plan
                 self.controller.on_plan(None if c is None else Plan.from_candidate(c), t)
             if self.planner.adopted is not None:
                 self.plan_history.append((t, self.planner.adopted.label, self.planner.adopted.tf))
-        F = np.clip(self.controller.step(t, robot) * self.mass, -self.F_max, self.F_max)
+        t0 = time.perf_counter()
+        acc = self.controller.step(t, robot)
+        self.tracker_ms.append(1e3 * (time.perf_counter() - t0))
+        F = np.clip(acc * self.mass, -self.F_max, self.F_max)
         self.u_prev = F / self.mass
         return F
 
@@ -155,7 +164,8 @@ class ShotController:
     def log(self):
         """Episode log: adopted plans (t, label, tf), selector updates and tracker solve times."""
         return {"plan_history": self.plan_history, "updates": [update_json(u) for u in self.planner.selector.logs],
-                "tracker_times": self.controller.tracker_times}
+                "tracker_times": self.controller.tracker_times, "planner_ms": self.planner_ms,
+                "tracker_ms": self.tracker_ms}
 
     def plan_world(self, state):
         """Current plan as (N, 9) rows (x_{k+1} world, F_k world), the path_plans layout.

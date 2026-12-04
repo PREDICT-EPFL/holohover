@@ -18,6 +18,7 @@ Differences from Till's code: the plant is simulation/dynamics.py while DIAL pla
 physics (model.py), and there is no planning delay (his path_planning_delay_ms).
 """
 
+import time
 import numpy as np
 import jax
 import jax.numpy as jnp
@@ -168,6 +169,8 @@ class DialController:
         self.diffusion_costs = np.zeros((d["N"], d["n_debug_trajectories"]))
         self.plan_history = []  # (t, seed, tf) of every plan that is a valid shot
         self.nonfinite_inputs = 0  # steps whose controller input was not finite (zeroed)
+        self.planner_ms = []  # wall time of each planner call (initial plan / warm start + DIAL), ms
+        self.tracker_ms = []  # wall time of the follower / defence controller at each step, ms
         self.best_sample = (np.inf, np.zeros((H, 3)), 0.0)  # cheapest valid sample of the last plan (planner.py)
 
         self.plan_ctrl = None  # dial.follower "shot_tracker": shot_mpc's controller follows the plans
@@ -183,6 +186,7 @@ class DialController:
         self.attacking = self.mode == ATT
         replan = i % self.replan_every == 0
         if replan:
+            t0 = time.perf_counter()
             x = jnp.asarray(state, dtype=jnp.float32)
             if self.mode == DEF and self.seeds is not None:
                 out = self.plan_from_seeds(state, x)
@@ -194,6 +198,8 @@ class DialController:
                 else:
                     spline, tf, cost = self.warm_start(self.spline, self.tf, self.cost)
                 out = self.planner(self.key, x, spline, tf, cost, self.physics)
+            out = jax.block_until_ready(out)
+            self.planner_ms.append(1e3 * (time.perf_counter() - t0))
             (self.key, self.spline, self.plan, self.tf, self.cost, self.future, self.diffusion_trajs,
              self.diffusion_costs, valid_shot, self.best_sample) = out
             self.valid_shot = bool(valid_shot)
@@ -202,6 +208,7 @@ class DialController:
             if self.plan_ctrl is not None and (self.mode == ATT or self.valid_shot):
                 self.plan_ctrl.on_plan(self.tracked_plan(i * self.dt, state), i * self.dt)
 
+        t0 = time.perf_counter()
         if self.attacking and self.plan_ctrl is not None:
             from controllers.shot_mpc.frames import state_world_to_table
             u = self.plan_ctrl.step(i * self.dt, state_world_to_table(state[0:6], self.P)) * self.body_mass
@@ -210,6 +217,7 @@ class DialController:
         else:
             u = self.def_controller(state)
         u = np.asarray(u, dtype=float)
+        self.tracker_ms.append(1e3 * (time.perf_counter() - t0))
         if not np.all(np.isfinite(u)):  # a QP that diverged: no input this step rather than a NaN plant
             self.nonfinite_inputs += 1
             u = np.zeros_like(u)
@@ -260,4 +268,5 @@ class DialController:
                 "diffusion_costs": np.asarray(self.diffusion_costs)}
 
     def log(self):
-        return {"plan_history": self.plan_history, "nonfinite_inputs": self.nonfinite_inputs}
+        return {"plan_history": self.plan_history, "nonfinite_inputs": self.nonfinite_inputs,
+                "planner_ms": self.planner_ms, "tracker_ms": self.tracker_ms}

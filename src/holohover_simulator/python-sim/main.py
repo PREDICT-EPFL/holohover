@@ -80,7 +80,7 @@ def evaluate(config, factory, physics, starts, first, mcap=False, outcomes=None,
             records.append({"start": e, "outcome": outcome, "t_goal": res["t_goal"], "contacts": res["contacts"],
                             "contacts_at_goal": res["contacts_at_goal"],
                             "first_shot": outcome == "goal" and res["contacts_at_goal"] == 1, **res["metrics"],
-                            **{k: res["log"][k] for k in ("plan_history", "nonfinite_inputs") if k in res["log"]}})
+                            **{k: res["log"][k] for k in ("plan_history", "nonfinite_inputs", "planner_ms", "tracker_ms") if k in res["log"]}})
             print(f"episode {e:3d}: {outcome:<10} contacts={len(res['contacts'])}")
             if mcap and (not outcomes or outcome in outcomes):
                 writer.add(res["data"], log=episode_log(res), episode=e)
