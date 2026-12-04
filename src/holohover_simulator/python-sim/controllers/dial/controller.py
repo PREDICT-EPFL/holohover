@@ -70,7 +70,10 @@ def build_parts(config, physics):
         return jnp.zeros(3)  # robot 2 imagined still
 
     def_controller = build_lqr_controller(home_state(config, 1), config, physics)
-    reach = build_path_follower(config, physics, final_only=True)
+    # initial_plan's reach QP: dial.initial_plan_end_weight (a number: soft end position) when set,
+    # else the follower's dial.terminal_position_weight (null: Till's hard end, often infeasible)
+    reach = build_path_follower(config, physics, final_only=True,
+                                end_weight=d.get("initial_plan_end_weight", d["terminal_position_weight"]))
 
     @jax.jit
     def initial_plan(state):

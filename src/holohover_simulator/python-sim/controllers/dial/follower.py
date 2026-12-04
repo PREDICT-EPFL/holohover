@@ -14,7 +14,7 @@ import interpax
 from .model import discrete_system
 
 
-def build_path_follower(config, physics, final_only=False):
+def build_path_follower(config, physics, final_only=False, end_weight="config"):
     """
     MPC over dial.H_mpc steps spread over the time left to the impact: tracks the plan's states
     (interpolated by a spline) and steers to the planned impact position at the end, a soft
@@ -27,6 +27,7 @@ def build_path_follower(config, physics, final_only=False):
     wall instead (report, Fig. 6).
     Returns controller(state, plan, tf, time_into_plan) -> robot 1 input, or with final_only
     controller(state, target_state, tf, time_into_plan), which only tracks a final state.
+    end_weight: the end-position weight instead of dial.terminal_position_weight (None: hard).
     """
     d = config["dial"]
     H_mpc = d["H_mpc"]
@@ -35,7 +36,7 @@ def build_path_follower(config, physics, final_only=False):
     Q_terminal = d["Qt_factor"] * Q
     nx, nu = 6, 3
     u_max = jnp.array(config["simulation"]["u_limits"])
-    w_end = d["terminal_position_weight"]
+    w_end = d["terminal_position_weight"] if end_weight == "config" else end_weight
     hard_end = w_end is None
     if hard_end:
         solver = jaxopt.OSQP(tol=1e-3, maxiter=2000)
