@@ -21,6 +21,7 @@ starts from its start i. starts draws that file (config "evaluation.sampling").
 """
 
 import argparse
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -57,13 +58,14 @@ def simulate(config, factory, physics, scenario):
     return path
 
 
-def evaluate(config, factory, physics, starts, first, mcap=False, outcomes=None):
+def evaluate(config, factory, physics, starts, first, mcap=False, outcomes=None, json_path=None):
     """Episodes from `starts` (evaluation starts, numbered from `first`), each stopped shortly
     after the first goal. With mcap, every episode (or only those whose outcome is in `outcomes`)
-    is saved to simulation_data/<controller>_eval_<stamp>.mcap, one after the other."""
+    is saved to simulation_data/<controller>_eval_<stamp>.mcap, one after the other. With json_path,
+    every episode's outcome and metrics (Episode) are written there, for compare.py."""
     duration = config["evaluation"]["duration"]
     episodes = len(starts)
-    counts, logs, first_shot = {}, [], 0
+    counts, logs, first_shot, records = {}, [], 0, []
     writer = McapWriter(DATA_DIR / f"{config['controller']}_eval_{datetime.now():%Y%m%d_%H%M%S}.mcap",
                         metadata={"starts": config["evaluation"]["starts"]})  # file created at its first episode
     try:
@@ -75,6 +77,10 @@ def evaluate(config, factory, physics, starts, first, mcap=False, outcomes=None)
             counts[outcome] = counts.get(outcome, 0) + 1
             first_shot += outcome == "goal" and res["contacts_at_goal"] == 1
             logs.append(res["log"])
+            records.append({"start": e, "outcome": outcome, "t_goal": res["t_goal"], "contacts": res["contacts"],
+                            "contacts_at_goal": res["contacts_at_goal"],
+                            "first_shot": outcome == "goal" and res["contacts_at_goal"] == 1, **res["metrics"],
+                            **{k: res["log"][k] for k in ("plan_history", "nonfinite_inputs") if k in res["log"]}})
             print(f"episode {e:3d}: {outcome:<10} contacts={len(res['contacts'])}")
             if mcap and (not outcomes or outcome in outcomes):
                 writer.add(res["data"], log=episode_log(res), episode=e)
@@ -83,6 +89,12 @@ def evaluate(config, factory, physics, starts, first, mcap=False, outcomes=None)
         if writer.episodes:
             print(f"{len(writer.episodes)} episodes saved to {writer.path}")
 
+    if json_path:
+        Path(json_path).parent.mkdir(parents=True, exist_ok=True)
+        with open(json_path, "w") as f:
+            json.dump({"controller": config["controller"], "config": config, "first": first,
+                       "episodes": records}, f)
+        print(f"Episodes written to {json_path}")
     goals = counts.get("goal", 0)
     print(f"\nConversion: {goals}/{episodes} = {100 * goals / episodes:.0f}% "
           f"(first-shot goals: {first_shot}) | outcomes: {counts}")
@@ -122,8 +134,13 @@ def main(argv=None):
     p = run_parser("evaluate", "run episodes from the stored random starts and report the conversion rate")
     p.add_argument("--episodes", type=int, default=50)
     p.add_argument("--first", type=int, default=0, help="index of the first start")
+    p.add_argument("--starts", metavar="PATH", help="start file (default: the config's evaluation.starts)")
     p.add_argument("--mcap", action="store_true", help="save the episodes to one MCAP file")
     p.add_argument("--outcomes", nargs="+", help="with --mcap: only save these outcomes, e.g. miss no_contact")
+    p.add_argument("--json", metavar="PATH", help="write every episode's outcome and metrics there (for compare.py)")
+    p.add_argument("--dial-seed", type=int, help="dial: the planner's PRNG seed (default: dial.seed, 0)")
+    p.add_argument("--dial-planner-device", choices=["default", "gpu"],
+                   help="dial: gpu runs only the planner on the GPU, the rest of the loop on the CPU")
 
     p = commands.add_parser("view", help="open a saved run in Foxglove")
     p.add_argument("mcap", nargs="?", help="default: the newest simulation_data/*.mcap")
@@ -157,11 +174,17 @@ def main(argv=None):
         if args.input_delay < 0:
             parser.error("--input-delay: 0 or more steps")
         config["simulation"]["input_delay"] = args.input_delay
+    if getattr(args, "dial_seed", None) is not None:
+        config["dial"]["seed"] = args.dial_seed
+    if getattr(args, "dial_planner_device", None):
+        config["dial"]["planner_device"] = args.dial_planner_device
     if args.no_tracker:
         config["shot_mpc"] = {"tracker": False}
     if args.command == "simulate" and args.scenario and args.scenario not in config["scenarios"]:
         parser.error(f"--scenario: one of {', '.join(config['scenarios'])}")
     if args.command == "evaluate":
+        if args.starts:
+            config["evaluation"]["starts"] = args.starts
         starts = load_starts(config["evaluation"]["starts"])
         if not 0 <= args.first < args.first + args.episodes <= len(starts):
             parser.error(f"--first/--episodes: {len(starts)} starts in {config['evaluation']['starts']}")
@@ -173,7 +196,8 @@ def main(argv=None):
         if args.command == "simulate":
             path = simulate(config, factory, physics, args.scenario)
         else:
-            evaluate(config, factory, physics, starts, args.first, mcap=args.mcap, outcomes=args.outcomes)
+            evaluate(config, factory, physics, starts, args.first, mcap=args.mcap, outcomes=args.outcomes,
+                     json_path=args.json)
     finally:
         factory.close()
     if args.command == "simulate":

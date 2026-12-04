@@ -82,13 +82,26 @@ def rollout_controller(x0, physics, H_max, dt, my_controller, enemy_controller):
 
 
 def rollout_dial(x0, input_seq, input_knots, tf, physics, H, H_goal_check, dt_goal, def_controller,
-                 enemy_controller):
+                 enemy_controller, shot_cost=None):
     """
     One sample of the planner: robot 1 under input_seq over tf (H steps), then robot 1 under
     def_controller until the puck reaches the left end wall. Returns the states, the cost and the
     wall bounce sequence of the shot, 67 when the shot is invalid (the puck misses the end wall or
     robot 2 touches it); the cost is inf when the puck is not heading to the goal at tf.
+
+    shot_cost (dial.cost "shot", the weights of dial.shot_cost): shot_mpc's cost instead of Till's
+    (holohover_planner shot_nlp, terms A-E), evaluated on this rollout:
+        w_u tf mean|u/u_max|^2 + w_du sum|du/u_max|^2 + w_t tf/t_ref + w_T T_B/T_ref + w_a (e/h_eff)^2
+        + w_slack (robot outside its half, summed over the steps, + contact gap at tf)
+    with T_B the puck's time from tf to the end wall and e its distance from the goal centre there.
+    shot_mpc's hard constraints become: impact at tf -> the contact gap at tf as a slack; the puck
+    inside the goal mouth (|e| <= h_eff) -> an invalid sample otherwise. After tf the robot coasts
+    (no input) for SHOT_COAST_STEPS of SHOT_COAST_DT before the goal check: shot_mpc plans end with the
+    robot touching the puck, and the simulator only resolves a contact once the two overlap.
     """
+    if shot_cost is not None:
+        return _rollout_shot_cost(x0, input_seq, tf, physics, H, H_goal_check, dt_goal, def_controller,
+                                  enemy_controller, shot_cost)
     dt = tf / H
     half = 0.5 * physics.table.width
 
@@ -118,12 +131,15 @@ def rollout_dial(x0, input_seq, input_knots, tf, physics, H, H_goal_check, dt_go
         post, _, will_r2_col, _, hit_y, bounce_sequence, stopped_at = rollout_controller(
             x_final, physics, H_goal_check, dt_goal, def_controller, enemy_controller)
         goal_cost = 1e3 * (hit_y - physics.table.left_goal[1]) ** 2
-        # Rewards keeping the puck away from robot 2 until it reaches the end wall
-        dist = jnp.linalg.norm(post[:, 12:14] - post[:, 6:8], axis=1)
-        valid = jnp.arange(H_goal_check) < stopped_at
-        n_valid = jnp.sum(valid)
-        avg_dist = jnp.where(n_valid > 0, jnp.sum(jnp.where(valid, dist, 0.0)) / n_valid, 0.0)
-        proximity_reward = -3e1 * avg_dist
+        # Rewards keeping the puck away from robot 2 until it reaches the end wall (none without an opponent)
+        if physics.robot2:
+            dist = jnp.linalg.norm(post[:, 12:14] - post[:, 6:8], axis=1)
+            valid = jnp.arange(H_goal_check) < stopped_at
+            n_valid = jnp.sum(valid)
+            avg_dist = jnp.where(n_valid > 0, jnp.sum(jnp.where(valid, dist, 0.0)) / n_valid, 0.0)
+            proximity_reward = -3e1 * avg_dist
+        else:
+            proximity_reward = 0.0
         time_to_goal_cost = 3e1 * (stopped_at / H_goal_check) ** 2
         invalid = (hit_y == -1.0) | (will_r2_col == 1)
         return (base_cost + goal_cost + proximity_reward + time_to_goal_cost,
@@ -134,4 +150,55 @@ def rollout_dial(x0, input_seq, input_knots, tf, physics, H, H_goal_check, dt_go
 
     cost, bounce_sequence = jax.lax.cond(
         heading_to_goal(physics, x_final[12:14], x_final[15:17]), goal_check, reject, operand=None)
+    return trajectory, cost, bounce_sequence
+
+
+SHOT_COAST_STEPS, SHOT_COAST_DT = 5, 0.01
+
+
+def _rollout_shot_cost(x0, input_seq, tf, physics, H, H_goal_check, dt_goal, def_controller, enemy_controller, c,
+                       exit_velocity=False):
+    """rollout_dial with shot_mpc's cost (see there); c: dict of the weights and scales. exit_velocity:
+    also return the puck velocity after the coast (the shot)."""
+    dt = tf / H
+    half = 0.5 * physics.table.width
+    r_R, r_p = physics.robot.radius, physics.puck.radius
+
+    def step(x, u):
+        u = jnp.clip(u, -physics.robot.u_limits, physics.robot.u_limits)
+        x_next, _, _, _, _, _ = physics_step(x, jnp.concatenate([u, enemy_controller(x)]), physics, dt)
+        return x_next, (x_next, jnp.maximum(half + r_R - x_next[0], 0.0))  # whole robot in its own half
+
+    x_final, (trajectory, half_viol) = jax.lax.scan(step, x0, input_seq)
+    u_max = physics.robot.u_limits[:2]
+    un = jnp.clip(input_seq[:, :2], -u_max, u_max) / u_max
+    J_u = tf * jnp.mean(jnp.sum(un**2, axis=1))
+    J_du = jnp.sum(jnp.diff(un, axis=0) ** 2)
+    gap = jnp.maximum(jnp.linalg.norm(x_final[:2] - x_final[12:14]) - (r_R + r_p), 0.0)  # impact at tf
+
+    def coast(x, _):
+        x_next, _, _, _, _, _ = physics_step(x, jnp.concatenate([jnp.zeros(3), enemy_controller(x)]), physics,
+                                             SHOT_COAST_DT)
+        return x_next, None
+
+    x_final, _ = jax.lax.scan(coast, x_final, None, length=SHOT_COAST_STEPS)
+    base = (c["w_u"] * J_u + c["w_du"] * J_du + c["w_t"] * tf / c["t_ref"]
+            + c["w_slack"] * (jnp.sum(half_viol) + gap))
+
+    def goal_check(_):
+        _, _, will_r2_col, _, hit_y, bounce_sequence, stopped_at = rollout_controller(
+            x_final, physics, H_goal_check, dt_goal, def_controller, enemy_controller)
+        e = hit_y - physics.table.left_goal[1]
+        T_B = stopped_at * dt_goal
+        cost = base + c["w_T"] * T_B / c["T_ref"] + c["w_a"] * (e / c["h_eff"]) ** 2
+        invalid = (hit_y == -1.0) | (will_r2_col == 1) | (jnp.abs(e) > c["h_eff"])
+        return cost, jnp.where(invalid, 67, bounce_sequence)
+
+    def reject(_):
+        return jnp.inf, 67
+
+    cost, bounce_sequence = jax.lax.cond(
+        heading_to_goal(physics, x_final[12:14], x_final[15:17]), goal_check, reject, operand=None)
+    if exit_velocity:
+        return trajectory, cost, bounce_sequence, x_final[15:17]
     return trajectory, cost, bounce_sequence

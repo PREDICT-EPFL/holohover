@@ -1,0 +1,197 @@
+{
+  "controller": "shot_mpc",
+  "simulation": {
+    "hz": 100,
+    "physics_hz": 1000,
+    "duration": 10,
+    "u_limits": [
+      0.35,
+      0.35,
+      0.005
+    ],
+    "input_delay": 0,
+    "opponent": "none"
+  },
+  "table": {
+    "width": 2.13,
+    "height": 1.06,
+    "goal_width": 0.34,
+    "friction": 0.3
+  },
+  "robot": {
+    "radius": 0.07,
+    "mass": 0.116,
+    "robot1": {
+      "defensive_position_rel": 0.85,
+      "initial_position": [
+        1.9,
+        0.85,
+        0.0
+      ],
+      "initial_velocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    "robot2": {
+      "defensive_position_rel": 0.15,
+      "initial_position": [
+        0.1,
+        0.9,
+        0.0
+      ],
+      "initial_velocity": [
+        0,
+        0,
+        0
+      ],
+      "park": [
+        0.08,
+        0.08
+      ]
+    }
+  },
+  "puck": {
+    "radius": 0.035,
+    "mass": 0.023,
+    "initial_position": [
+      1.2,
+      0.53,
+      0.0
+    ],
+    "initial_velocity": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "scenarios": {
+    "default": {},
+    "stationary": {
+      "robot1": [
+        1.9,
+        0.85,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "puck": [
+        1.45,
+        0.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "incoming": {
+      "robot1": [
+        1.81,
+        0.53,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "puck": [
+        0.6,
+        0.75,
+        0.0,
+        1.0,
+        -0.25,
+        0.0
+      ]
+    },
+    "around": {
+      "robot1": [
+        1.3,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "puck": [
+        1.6,
+        0.55,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "evaluation": {
+    "duration": 4.0,
+    "starts": "config/eval_starts.json",
+    "sampling": {
+      "robot1_jitter": 0.05,
+      "stationary_fraction": 0.4,
+      "puck_x_stationary": [
+        1.2,
+        1.9
+      ],
+      "puck_x_moving": [
+        0.4,
+        1.6
+      ],
+      "puck_y": [
+        0.15,
+        0.91
+      ],
+      "speed": [
+        0.3,
+        1.2
+      ],
+      "heading_deg": [
+        -45,
+        45
+      ]
+    }
+  },
+  "dial": {
+    "path_planning_hz": 10,
+    "H": 15,
+    "n_knots": 5,
+    "Nw": 8000,
+    "N": 8,
+    "update_temperature": 10,
+    "beta1": 0.25,
+    "beta2": 1,
+    "path_planning_scale": [
+      0.04,
+      0.04,
+      0.5
+    ],
+    "tf_scale": 0.09,
+    "goal_check_horizon": 1.0,
+    "goal_check_hz": 25,
+    "n_debug_trajectories": 25,
+    "H_mpc": 5,
+    "Q_diag": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      5
+    ],
+    "R_diag": [
+      10,
+      10,
+      0.05
+    ],
+    "Qt_factor": 0,
+    "terminal_position_weight": null,
+    "seeds": [
+      "shot_cold"
+    ],
+    "tf_min": 0.05,
+    "tf_max": 1.0
+  },
+  "forward": {
+    "force": 0.05
+  }
+}

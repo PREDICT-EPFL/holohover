@@ -17,8 +17,12 @@ from .model import discrete_system
 def build_path_follower(config, physics, final_only=False):
     """
     MPC over dial.H_mpc steps spread over the time left to the impact: tracks the plan's states
-    (interpolated by a spline) and must reach the planned impact position at the end (a hard
-    constraint; the terminal state also weighs dial.Qt_factor Q). Its model is the planning model
+    (interpolated by a spline) and steers to the planned impact position at the end, a soft
+    constraint weighted by dial.terminal_position_weight (the terminal state also weighs
+    dial.Qt_factor Q). Till's version made the end position a hard constraint; with the bounded
+    inputs that QP is often infeasible, and OSQP then ran its 2000 iterations without converging
+    on nearly every solve. dial.terminal_position_weight null restores Till's version exactly (hard
+    end position, OSQP with conjugate-gradient solves). Its model is the planning model
     without walls and collisions: a plan that bounces robot 1 off a wall is mirrored about that
     wall instead (report, Fig. 6).
     Returns controller(state, plan, tf, time_into_plan) -> robot 1 input, or with final_only
@@ -31,7 +35,12 @@ def build_path_follower(config, physics, final_only=False):
     Q_terminal = d["Qt_factor"] * Q
     nx, nu = 6, 3
     u_max = jnp.array(config["simulation"]["u_limits"])
-    solver = jaxopt.OSQP(tol=1e-3, maxiter=2000)
+    w_end = d["terminal_position_weight"]
+    hard_end = w_end is None
+    if hard_end:
+        solver = jaxopt.OSQP(tol=1e-3, maxiter=2000)
+    else:
+        solver = jaxopt.OSQP(tol=1e-3, maxiter=2000, eq_qp_solve="lu")  # dense LU: the KKT system is small
 
     x_min, x_max = physics.robot.radius, physics.table.width - physics.robot.radius
     y_min, y_max = physics.robot.radius, physics.table.height - physics.robot.radius
@@ -84,24 +93,28 @@ def build_path_follower(config, physics, final_only=False):
         """First input of the MPC from x0 over horizon toward the references x_ref[1:]."""
         Ad, Bd = discrete_system(physics, horizon / H_mpc)
 
-        # Equality constraints: x_0 = x0, x_{k+1} = A_d x_k + B_d u_k, and the position of x_H is the
-        # reference's; variables (x_0..x_H, u_0..u_{H-1})
+        # Equality constraints: x_0 = x0, x_{k+1} = A_d x_k + B_d u_k; variables (x_0..x_H, u_0..u_{H-1})
         A_x = jnp.eye(nx * (H_mpc + 1)) + jnp.vstack([
             jnp.zeros((nx, nx * (H_mpc + 1))),
             jnp.hstack([jnp.kron(jnp.eye(H_mpc), -Ad), jnp.zeros((H_mpc * nx, nx))]),
         ])
         A_u = jnp.zeros((nx * (H_mpc + 1), H_mpc * nu)).at[nx:, :].set(jnp.kron(jnp.eye(H_mpc), -Bd))
-        A_terminal = jnp.zeros((2, nx * (H_mpc + 1) + H_mpc * nu)).at[:, H_mpc * nx:H_mpc * nx + 2].set(jnp.eye(2))
-        A_eq = jnp.vstack([jnp.hstack([A_x, A_u]), A_terminal])
-        b_eq = jnp.concatenate([x0, jnp.zeros(H_mpc * nx), x_ref[-1, :2]])
+        A_eq = jnp.hstack([A_x, A_u])
+        b_eq = jnp.concatenate([x0, jnp.zeros(H_mpc * nx)])
+        if hard_end:  # the position of x_H is the reference's
+            A_terminal = jnp.zeros((2, nx * (H_mpc + 1) + H_mpc * nu)).at[:, H_mpc * nx:H_mpc * nx + 2].set(jnp.eye(2))
+            A_eq = jnp.vstack([A_eq, A_terminal])
+            b_eq = jnp.concatenate([b_eq, x_ref[-1, :2]])
 
         # |u| <= u_limits
         G = jnp.vstack([jnp.eye(nu), -jnp.eye(nu)])
         G_qp = jnp.hstack([jnp.zeros((2 * nu * H_mpc, nx * (H_mpc + 1))), jnp.kron(jnp.eye(H_mpc), G)])
         h_qp = jnp.tile(jnp.concatenate([u_max, u_max]), H_mpc)
 
-        P = jax.scipy.linalg.block_diag(*([Q] * H_mpc + [Q_terminal] + [R] * H_mpc))
-        c = jnp.concatenate([-jnp.reshape(x_ref[:-1] @ Q.T, (-1,)), -Q_terminal @ x_ref[-1], jnp.zeros(H_mpc * nu)])
+        # Soft end position: w_end |p_H - p_ref|^2 / 2 on top of the terminal weight
+        Q_end = Q_terminal if hard_end else Q_terminal + jnp.diag(jnp.array([w_end, w_end, 0.0, 0.0, 0.0, 0.0]))
+        P = jax.scipy.linalg.block_diag(*([Q] * H_mpc + [Q_end] + [R] * H_mpc))
+        c = jnp.concatenate([-jnp.reshape(x_ref[:-1] @ Q.T, (-1,)), -Q_end @ x_ref[-1], jnp.zeros(H_mpc * nu)])
 
         sol = solver.run(params_obj=(P, c), params_eq=(A_eq, b_eq), params_ineq=(G_qp, h_qp)).params
         return sol[0][(H_mpc + 1) * nx:].reshape(H_mpc, nu)[0]

@@ -338,7 +338,10 @@ def bodies_scene(config, stamp):
     """Robot and puck discs in their own frames (frame_locked: they move with /tf)."""
     r_robot, r_puck = config["robot"]["radius"], config["puck"]["radius"]
     entities = []
-    for body, color in (("robot1", "black"), ("robot2", "darkblue")):
+    robots = (("robot1", "black"), ("robot2", "darkblue"))
+    if config["simulation"]["opponent"] == "none":
+        robots = robots[:1]  # robot 2 is out of the scene
+    for body, color in robots:
         disc = fm.CylinderPrimitive(pose=_pose(z=Z_BODY / 2), size=fm.Vector3(x=2 * r_robot, y=2 * r_robot, z=Z_BODY),
                                     bottom_scale=1.0, top_scale=1.0, color=_color(color, 0.6))
         heading = fm.SpherePrimitive(pose=_pose(0.6 * r_robot, 0.0, Z_BODY), color=_color("yellow"),
@@ -548,6 +551,7 @@ class McapWriter:
             labels=list(cand["labels"]) if cand else [],
             r_robot=config["robot"]["radius"],
             r_puck=config["puck"]["radius"],
+            opponent=config["simulation"]["opponent"] != "none",  # robot 2 in the scene
             centre=(0.5 * config["table"]["width"], 0.5 * config["table"]["height"]),
             # (m, m, I): input (Fx, Fy, tau) -> acceleration
             mass=np.array([1.0, 1.0, 0.5 * config["robot"]["radius"] ** 2]) * config["robot"]["mass"],
@@ -676,8 +680,10 @@ def log_step(ch, run, k, t, ns):
             timestamp=stamp, frame_id=SIM_FRAME, id=entity_id, lines=lines)]), log_time=ns)
 
     scene(ch["plan"], "plan", [_line(run.plans[k, :, :2], Z_PLAN, _color("red", 0.9), LINE_PX["plan"])])
-    for key, cols, radius, color in (("puck_prediction", slice(12, 14), run.r_puck, "green"),
-                                     ("robot2_prediction", slice(6, 8), run.r_robot, "#1f77b4")):
+    predictions = [("puck_prediction", slice(12, 14), run.r_puck, "green")]
+    if run.opponent:
+        predictions.append(("robot2_prediction", slice(6, 8), run.r_robot, "#1f77b4"))
+    for key, cols, radius, color in predictions:
         xy = run.future[k, :, cols]
         scene(ch[key], key, [_line(xy, Z_PREDICTION, _color(color, 0.7), LINE_PX["prediction"]),
                              _circle(xy[-1], radius, Z_PREDICTION, _color(color, 0.7), LINE_PX["prediction"])])

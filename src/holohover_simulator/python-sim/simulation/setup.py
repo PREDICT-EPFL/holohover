@@ -29,12 +29,13 @@ def physics_from_config(config):
         inertia=0.5 * config["puck"]["mass"] * config["puck"]["radius"] ** 2,
         u_limits=jnp.array([0, 0, 0]),
     )
-    return PhysicsParams(table=table, robot=robot, puck=puck)
+    return PhysicsParams(table=table, robot=robot, puck=puck, robot2=config["simulation"]["opponent"] != "none")
 
 
 def _robot2(config):
-    """Robot 2 at its initial position when it defends (opponent "static"), else parked in a corner
-    of its end, never actuated (opponent "none")."""
+    """Robot 2 at its initial position when it defends (opponent "static"), else (opponent "none")
+    parked in a corner of its end: there it is out of the scene (PhysicsParams.robot2 False, no
+    contact with the puck, not drawn)."""
     r2 = config["robot"]["robot2"]
     if config["simulation"]["opponent"] == "static":
         return r2["initial_position"] + r2["initial_velocity"]

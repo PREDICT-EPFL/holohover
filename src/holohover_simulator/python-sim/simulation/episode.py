@@ -11,6 +11,7 @@ The recorded data (episode_data) is what viz/foxglove_viz.py writes to MCAP: one
 row 0 the initial state.
 """
 
+import time
 from collections import deque
 from functools import partial
 
@@ -67,6 +68,13 @@ class Episode:
         self.contacts = []  # times robot 1 touched the puck
         self.outcome, self.t_goal, self.i_goal, self.contacts_at_goal = None, None, None, None  # first goal
         self.attacked = False
+        # metrics for evaluate --json: the controller's wall-clock time per step, the applied input's
+        # effort and saturation, and the puck just after each contact and at the first goal
+        self.step_ms = []
+        self.effort = 0.0  # sum of |F1_xy|^2 dt
+        self.saturated = 0  # steps with |F1_x| or |F1_y| at its limit
+        self.puck_after_contact = []  # puck (x, y, vx, vy) at the end of each step with a contact
+        self.puck_at_goal = None
 
     def step(self, record=True):
         """One control step, then the physics substeps. With record, returns the step's row:
@@ -74,8 +82,12 @@ class Episode:
         then the new state and score."""
         ctrl, state, i = self.ctrl, self.state, self.i
         t = i * self.dt
+        t0 = time.perf_counter()
         self.pending.append(ctrl.step(i, state))
+        self.step_ms.append(1e3 * (time.perf_counter() - t0))
         F1 = self.pending.popleft()  # computed at step i - delay
+        self.effort += float(F1[0] ** 2 + F1[1] ** 2) * self.dt
+        self.saturated += bool(np.any(np.abs(F1[:2]) >= 0.999 * self.F_max[:2]))
         F2 = (np.clip(np.asarray(self.r2_ctrl(jnp.asarray(state)), dtype=float), -self.F_max, self.F_max)
               if self.r2_ctrl else np.zeros(3))
         self.attacked |= ctrl.mode == ATT
@@ -90,6 +102,7 @@ class Episode:
             t_contact = t + (np.argmax(r1_cols) + 1) * self.h
             self.contacts.append(t_contact)
             ctrl.notify_contact(t_contact)
+            self.puck_after_contact.append(self.state[[12, 13, 15, 16]].tolist())
         j_goal = np.flatnonzero(scored)
         has_scored = int(scored[j_goal[0]]) if len(j_goal) else 0
         if has_scored:
@@ -98,6 +111,7 @@ class Episode:
                 self.outcome = "goal" if has_scored == 1 else "own_goal"
                 self.t_goal, self.i_goal = t + (j_goal[0] + 1) * self.h, i
                 self.contacts_at_goal = len(self.contacts)
+                self.puck_at_goal = self.state[[12, 13, 15, 16]].tolist()
         self.i += 1
 
         if record:
@@ -131,6 +145,8 @@ def run_episode(config, physics, controller, init_state, duration, stop_on_goal=
         "contacts": ep.contacts,
         "contacts_at_goal": ep.contacts_at_goal,
         "log": controller.log(),
+        "metrics": {"steps": ep.i, "step_ms": ep.step_ms, "effort": ep.effort, "saturated": ep.saturated,
+                    "puck_after_contact": ep.puck_after_contact, "puck_at_goal": ep.puck_at_goal},
     }
     if record:
         result["data"] = episode_data(config, init_state, rec, getattr(controller, "candidate_labels", ()))

@@ -62,6 +62,9 @@ python main.py simulate --scenario stationary --no-view   # only save the MCAP
 python main.py evaluate --episodes 50                     # the first 50 stored starts: conversion rate
 python main.py evaluate --mcap --outcomes miss no_contact # also save the failures, in one MCAP file
 python main.py evaluate --first 37 --episodes 1 --mcap    # rerun start 37 only
+python main.py evaluate --episodes 200 --json out/shot.json  # per-episode outcomes and metrics
+python main.py evaluate --controller dial --dial-seed 3 --episodes 200 --json out/dial_s3.json
+python compare.py out/shot.json out/dial_s*.json --list  # paired comparison, markdown
 python main.py view                                       # open the newest saved run in Foxglove
 python main.py view simulation_data/<run>.mcap
 ```
@@ -71,6 +74,11 @@ Options shared by `simulate` and `evaluate`:
 - `--opponent none|static`
 - `--input-delay STEPS`: robot 1's input is applied STEPS control steps late (`simulation.input_delay`)
 - `--config PATH`
+
+`evaluate --json PATH` writes every episode's outcome, contacts, the controller's time per step, the
+input effort and saturation, and the puck after each contact and at the goal. `compare.py` pairs such
+files start by start (McNemar's test), pools runs of one controller, and breaks the rates down by
+start type. `--dial-seed N` sets DIAL's PRNG seed (`dial.seed`, 0 by default).
 
 Options for `shot_mpc` only:
 - `--workers N`: number of solver processes, 0 for serial solves

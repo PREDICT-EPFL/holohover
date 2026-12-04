@@ -111,15 +111,19 @@ def shot_file(config, tmp_path_factory):
     return read(path)
 
 
-def test_topics_and_counts(shot_file):
+def test_topics_and_counts(shot_file, config):
     messages, _, _ = shot_file
     count = {}
     for topic, _, _ in messages:
         count[topic] = count.get(topic, 0) + 1
     per_step = ["/tf", "/h0/state", "/robot2/state", "/puck/state", "/robot1/control", "/status",
-                "/robot1/plan", "/puck/prediction", "/robot2/prediction", "/puck/trail", "/shot_mpc/scores",
+                "/robot1/plan", "/puck/prediction", "/puck/trail", "/shot_mpc/scores",
                 "/shot_mpc/candidates/direct", "/shot_mpc/candidates/L"]
+    opponent = config["simulation"]["opponent"] != "none"
+    if opponent:
+        per_step.append("/robot2/prediction")
     assert {t: count.get(t) for t in per_step} == {t: N_STEPS for t in per_step}
+    assert ("/robot2/prediction" in count) == opponent  # robot 2 out of the scene without an opponent
     assert count["/scene/table"] == count["/scene/bodies"] == count["/shot_mpc/solves"] == 1
     assert count["/h0/acc_ref"] == N_STEPS - 1 and count["/h0/plan"] == len(PLAN_ROWS)
     # mode DEF->ATT, goal, contact, plans direct and L, outcome

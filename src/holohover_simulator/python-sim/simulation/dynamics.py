@@ -42,6 +42,9 @@ class PhysicsParams:
     table: Table
     robot: Entity
     puck: Entity
+    # Robot 2 touches the puck (config opponent != "none"). Without an opponent its state stays in the
+    # 18-dim state but it is not part of the scene: no contact with the puck.
+    robot2: bool = struct.field(pytree_node=False, default=True)
 
 
 def wall_collision(pos, vel, radius, table: Table):
@@ -216,11 +219,14 @@ def physics_step(state, control, params: PhysicsParams, dt):
     r1_state_next = r1_state_next.at[3:5].set(r1_vel_new)
 
     # Robot2-puck collision, only one Robot can collide with puck per step
-    r2_pos_new, r2_vel_new, p_pos_new, p_vel_new, r2_has_collision = (
-        robot_puck_collision(
-            r2_pos, r2_vel, p_pos_new, p_vel_new, params.robot, params.puck
+    if params.robot2:
+        r2_pos_new, r2_vel_new, p_pos_new, p_vel_new, r2_has_collision = (
+            robot_puck_collision(
+                r2_pos, r2_vel, p_pos_new, p_vel_new, params.robot, params.puck
+            )
         )
-    )
+    else:
+        r2_pos_new, r2_vel_new, r2_has_collision = r2_pos, r2_vel, False
     r2_state_next = r2_state_next.at[:2].set(r2_pos_new)
     r2_state_next = r2_state_next.at[3:5].set(r2_vel_new)
     puck_state_next = puck_state_next.at[:2].set(p_pos_new)

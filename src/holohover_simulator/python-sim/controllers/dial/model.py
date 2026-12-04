@@ -60,9 +60,12 @@ def physics_step(state, control, physics, dt):
     r1_pos, r1_vel, p_pos, p_vel, r1_col = robot_puck_collision(
         r1[:2], r1[3:5], puck[:2], puck[3:5], physics.robot, physics.puck)
     r1 = r1.at[:2].set(r1_pos).at[3:5].set(r1_vel)
-    r2_pos, r2_vel, p_pos, p_vel, r2_col = robot_puck_collision(
-        r2[:2], r2[3:5], p_pos, p_vel, physics.robot, physics.puck)
-    r2 = r2.at[:2].set(r2_pos).at[3:5].set(r2_vel)
+    if physics.robot2:  # no opponent: robot 2 is out of the scene
+        r2_pos, r2_vel, p_pos, p_vel, r2_col = robot_puck_collision(
+            r2[:2], r2[3:5], p_pos, p_vel, physics.robot, physics.puck)
+        r2 = r2.at[:2].set(r2_pos).at[3:5].set(r2_vel)
+    else:
+        r2_col = False
     puck = puck.at[:2].set(p_pos).at[3:5].set(p_vel)
 
     return (jnp.concatenate([r1, r2, puck]), jnp.asarray(r1_col, dtype=jnp.int32),
