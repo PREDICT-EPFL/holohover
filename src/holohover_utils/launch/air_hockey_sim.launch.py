@@ -59,6 +59,8 @@ def launch_setup(context):
     python_sim = os.path.normpath(LaunchConfiguration('python_sim').perform(context) or PYTHON_SIM)
     substeps = int(LaunchConfiguration('substeps').perform(context) or 10)
     teleop = LaunchConfiguration('controller').perform(context) == 'teleop'
+    planner = LaunchConfiguration('planner').perform(context) or 'shot_mpc'
+    dial_config = LaunchConfiguration('dial_config').perform(context)
     wall_collision = LaunchConfiguration('wall_collision').perform(context)
     hovercraft_collision = LaunchConfiguration('hovercraft_collision').perform(context)
     sim_config_dir = os.path.join(get_package_share_directory('holohover_simulator'), 'config')
@@ -165,9 +167,10 @@ def launch_setup(context):
             ),
             Node(
                 package='holohover_planner',
-                executable='shot_planner',
+                executable='dial_planner' if planner == 'dial' else 'shot_planner',
                 namespace=name,
-                parameters=[os.path.join(common, 'shot_planner_config.yaml'), {'start_idle': evaluate > 0}],
+                parameters=[os.path.join(common, 'shot_planner_config.yaml'), {'start_idle': evaluate > 0},
+                            *([{'python_sim': python_sim, 'dial_config': dial_config}] if planner == 'dial' else [])],
                 output='screen',
                 emulate_tty=True,
                 additional_env={'PYTHONUNBUFFERED': '1'},
@@ -195,6 +198,10 @@ def generate_launch_description():
         DeclareLaunchArgument('record', default_value='false', description='Record every topic to an MCAP bag'),
         DeclareLaunchArgument('evaluate', default_value='0', description="Evaluate on that many of python-sim's starts"),
         DeclareLaunchArgument('first', default_value='0', description='First start of the evaluation'),
+        DeclareLaunchArgument('planner', default_value='shot_mpc',
+                              description='shot_mpc, or dial: Till\'s DIAL (holohover_planner dial_planner, JAX) followed by control_plan'),
+        DeclareLaunchArgument('dial_config', default_value='config/config_till_softinit_rt.json',
+                              description='with planner:=dial, the python-sim config of DIAL (relative to python_sim)'),
         DeclareLaunchArgument('wall_collision', default_value='walton',
                               description='Wall bounce of the puck: box2d, elastic or walton'),
         DeclareLaunchArgument('hovercraft_collision', default_value='box2d',

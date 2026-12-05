@@ -20,6 +20,7 @@ setup(
     entry_points={
         'console_scripts': [
             'shot_planner=holohover_planner.shot_planner_node:main',
+            'dial_planner=holohover_planner.dial_planner_node:main',
         ],
     },
 )
