@@ -1,8 +1,8 @@
 # Radxa (onboard, linux/arm64) image, cross-built on the lab PC through QEMU, and the image registry the
 # Radxas pull it from. Use `./holohover radxa ...` (see `./holohover radxa -h`), or e.g.
-#   docker compose -f docker/docker-compose.radxa.yml build
-# Settings come from docker/.env (same file as the PC stack). Separate compose project, so
-# `./holohover down` does not stop the registry.
+#   docker compose --env-file docker/.env -f docker/radxa/docker-compose.yml --profile build build
+# Settings come from docker/.env (same file as the PC stack, not found automatically from this folder:
+# the tool passes --env-file). Separate compose project, so `./holohover down` does not stop the registry.
 name: holohover-radxa
 
 services:
@@ -10,8 +10,8 @@ services:
     image: ${RADXA_IMAGE:-holohover-radxa:latest}
     platform: linux/arm64 # needs QEMU binfmt on an amd64 host: `./holohover radxa qemu`
     build:
-      context: ..
-      dockerfile: docker/Dockerfile.radxa
+      context: ../..
+      dockerfile: docker/radxa/Dockerfile
       args:
         ROS_DISTRO: ${ROS_DISTRO:?set ROS_DISTRO in docker/.env}
         CASADI_VERSION: ${CASADI_VERSION:?set CASADI_VERSION in docker/.env}
@@ -30,4 +30,4 @@ services:
     ports:
       - ${REGISTRY_PORT:-5000}:5000
     volumes:
-      - ./data/registry:/var/lib/registry
+      - ../data/registry:/var/lib/registry

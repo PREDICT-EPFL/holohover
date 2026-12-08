@@ -20,9 +20,12 @@ MOCAP = "mocap"
 # Lets compose commands also see the optional mocap service (it is not started by `up`)
 WITH_MOCAP = ["--profile", MOCAP]
 SUBMODULES = ["src/holohover_mpc/external/laopt", "src/mocap_optitrack"]
-RADXA_COMPOSE_FILE = os.path.join(DOCKER_DIR, "docker-compose.radxa.yml")
+RADXA_COMPOSE_FILE = os.path.join(DOCKER_DIR, "radxa", "docker-compose.yml")
 ENV_FILE = os.path.join(DOCKER_DIR, ".env")
 RADXA_CONTAINER = "holohover-radxa"
+# Not copied to the Radxas by `radxa setup` (not part of the Radxa image, or big)
+RADXA_SYNC_EXCLUDES = [".git", "__pycache__", ".venv", "/holohover_simulator/python-sim",
+                       "/holohover_simulator/identification"]
 
 DESCRIPTION = """\
 Holohover docker tool: builds the ROS 2 workspace image and runs the stack.
@@ -44,7 +47,7 @@ getting started:
   ./holohover launch holohover_utils simulation_base.launch.py
   ./holohover mocap start     # (lab) check that Motive is streaming, then start the mocap node
   ./holohover down            # stop everything
-  ./holohover radxa -h        # onboard image for the hovercrafts' Radxas (build here, deploy, start/stop)
+  ./holohover radxa -h        # onboard image for the hovercrafts' Radxas (build here, setup, start/stop)
 
 notes:
   - src/ is mounted at /root/ros2_ws/src/holohover, so launch/config/python
@@ -222,7 +225,8 @@ def load_env():
 
 
 def radxa_compose(*args, check=True):
-    cmd = docker_cmd() + ["compose", "-f", RADXA_COMPOSE_FILE, *args]
+    # docker/.env is not next to docker/radxa/docker-compose.yml, so compose would not find it by itself
+    cmd = docker_cmd() + ["compose", "--env-file", ENV_FILE, "-f", RADXA_COMPOSE_FILE, *args]
     result = subprocess.run(cmd)
     if check and result.returncode != 0:
         sys.exit(result.returncode)
@@ -296,7 +300,7 @@ def radxa_build(env, args):
     if args.pull:
         build_args.append("--pull")
     print(f"Cross-building {env['RADXA_IMAGE']} for linux/arm64 (first build is slow under QEMU, "
-          "CasADi alone can take an hour; later builds only recompile the workspace).")
+          "CasADi alone can take an hour; later builds only recompile the workspace, then `radxa setup`).")
     radxa_compose("--profile", "build", *build_args, "radxa")
 
 
@@ -330,8 +334,8 @@ def radxa_push(env, args):
             sys.exit(f"`docker {' '.join(cmd)}` failed (did you run `./holohover radxa build`?).")
 
 
-def radxa_deploy(env, args):
-    hosts = radxa_hosts(env, args.hovercrafts)
+def radxa_send_image(env, hosts, args):
+    """Image from this PC to the Radxas: registry push + pull (only changed layers), or docker save | load."""
     docker = env.get("RADXA_DOCKER", "docker")
     image = env["RADXA_IMAGE"]
     if args.no_registry:
@@ -343,7 +347,7 @@ def radxa_deploy(env, args):
             if args.dry_run:
                 print(cmd)
             elif subprocess.run(cmd, shell=True).returncode != 0:
-                print(f"[{name}] FAILED")
+                sys.exit(f"[{name}] sending the image FAILED")
         return
     radxa_push(env, args)
     remote_ref = registry_ref(env, env.get("LAB_PC_IP", "192.168.0.70"))
@@ -357,18 +361,57 @@ def radxa_deploy(env, args):
         sys.exit(1)
 
 
+def radxa_dir(env):
+    """Folder on the Radxa (under $HOME) with the copied sources (src/) and the ROS logs (data/)."""
+    return "$HOME/" + env.get("RADXA_DIR", f"holohover-{env.get('ROS_DISTRO', 'lyrical')}")
+
+
+def radxa_sync_src(env, hosts, args):
+    """Copies src/ of this checkout to the Radxas (rsync: only changed files)."""
+    user = env.get("RADXA_USER", "ubuntu")
+    root = radxa_dir(env)
+    for name, ip in hosts:
+        cmds = [ssh_cmd(env, ip, f"mkdir -p {root}/src {root}/data"),
+                ["rsync", "-az", "--delete", "--itemize-changes" if args.update else "--info=stats1",  # what changed
+                 *[f"--exclude={e}" for e in RADXA_SYNC_EXCLUDES],
+                 "-e", "ssh -o ConnectTimeout=5 -o BatchMode=yes",
+                 # rsync destinations are relative to the remote home
+                 os.path.join(ROOT, "src") + "/", f"{user}@{ip}:{root.removeprefix('$HOME/')}/src/"]]
+        print(f"[{name}] copying src/ to {ip}:{root}/src")
+        for cmd in cmds:
+            if args.dry_run:
+                print(subprocess.list2cmdline(cmd))
+            elif subprocess.run(cmd).returncode != 0:
+                sys.exit(f"[{name}] copying src/ FAILED")
+
+
+def radxa_setup(env, args):
+    """Makes the Radxas ready to run: the image built on this PC (with the compiled workspace) and src/.
+    The image is compiled with --symlink-install, so launch/config/python files in install/ point into
+    /root/ros2_ws/src/holohover, where `start` mounts the copied src/: --update only re-copies src/."""
+    hosts = radxa_hosts(env, args.hovercrafts)
+    if not args.update:
+        radxa_send_image(env, hosts, args)
+    radxa_sync_src(env, hosts, args)
+    if not args.dry_run:
+        print("Ready. `./holohover radxa start <name>` (re)starts the onboard container with it.")
+
+
 def radxa_run_cmd(env, name, launch):
-    """docker run on the Radxa: host network, discovery server on the lab PC, hardware access, data in ~/holohover."""
+    """docker run on the Radxa: host network, discovery server on the lab PC, hardware access, and the
+    src/ copied by `radxa setup` mounted over the image's sources (live launch/config/python files)."""
     docker = env.get("RADXA_DOCKER", "docker")
     discovery = f"{env.get('LAB_PC_IP', '192.168.0.70')}:{env.get('DISCOVERY_SERVER_PORT', '11811')}"
     launch = launch.replace("{name}", name)
+    root = radxa_dir(env)
     return " ".join([
-        f"mkdir -p ~/holohover/data && {docker} rm -f {RADXA_CONTAINER} >/dev/null 2>&1;",
+        f"test -d {root}/src || {{ echo 'Not set up, run ./holohover radxa setup {name}'; exit 1; }};",
+        f"mkdir -p {root}/data && {docker} rm -f {RADXA_CONTAINER} >/dev/null 2>&1;",
         f"{docker} run -d --name {RADXA_CONTAINER} --network host --ipc host --privileged --cap-add SYS_NICE",
         "--stop-signal SIGINT --stop-timeout 10",  # ros2 launch shuts its nodes down cleanly on SIGINT
         f"-e ROS_DOMAIN_ID={env.get('ROS_DOMAIN_ID', '123')} -e ROS_DISCOVERY_SERVER={discovery}",
         "-e FASTDDS_DEFAULT_PROFILES_FILE=/tmp/fastdds_superclient.xml -e ROS_LOG_DIR=/root/data/ros_log",
-        "-v ~/holohover/data:/root/data",
+        f"-v {root}/src:/root/ros2_ws/src/holohover -v {root}/data:/root/data",
         f"{env['RADXA_IMAGE']} ros2 launch {launch}",
     ])
 
@@ -418,7 +461,7 @@ def radxa_handler(args):
         "qemu": radxa_qemu,
         "build": radxa_build,
         "push": radxa_push,
-        "deploy": radxa_deploy,
+        "setup": radxa_setup,
         "start": radxa_start,
         "stop": radxa_stop,
         "status": radxa_status,
@@ -430,25 +473,26 @@ def radxa_handler(args):
 
 def add_radxa_parser(subparsers):
     radxa = subparsers.add_parser(
-        "radxa", help="Onboard image for the Radxas: qemu | build | deploy | start | stop | status | logs | shell",
+        "radxa", help="Radxas: qemu | build | setup | start | stop | status | logs | shell",
         description="Cross-build the onboard (linux/arm64) image on this PC, ship it to the hovercrafts' Radxas\n"
                     "and run it there over ssh. Settings: RADXA_* , LAB_PC_IP and REGISTRY_PORT in docker/.env.",
         epilog="""\
-first time on the lab PC:
+on the lab PC (qemu once per boot, build after C++ changes or new files: the workspace is compiled in the image):
   ./holohover radxa qemu              # let docker run arm64 containers (QEMU)
   ./holohover radxa build             # cross-build the image (slow the first time, cached afterwards)
-  ./holohover radxa deploy            # push to the registry on this PC, every Radxa pulls it
+  ./holohover radxa setup h3          # send the image to h3 (registry on this PC) and copy src/ to it
+  ./holohover radxa setup             # same for every hovercraft
+  ./holohover radxa setup h3 --update # only copy the changed src/ files: launch, config and python edits
 
 experiment:
   ./holohover up                      # discovery server etc. on the lab PC
-  ./holohover radxa start h0 h1       # flight controller (RADXA_LAUNCH) on h0 and h1
+  ./holohover radxa start h0 h1       # flight controller (RADXA_LAUNCH) on h0 and h1, restarts a running one
   ./holohover radxa start h0 --launch "holohover_utils hovercraft_lqr.launch.py name:={name}"
   ./holohover radxa logs h0
   ./holohover radxa stop              # all hovercrafts
 
-after code changes: ./holohover radxa build && ./holohover radxa deploy (only the changed layers are sent).
-The Radxas need ssh keys from this PC (ssh-copy-id ubuntu@<ip>) and, for the registry, its address in
-/etc/docker/daemon.json "insecure-registries" (or use deploy --no-registry).""",
+Nothing is compiled on the Radxas. The Radxas need ssh keys from this PC (ssh-copy-id ubuntu@<ip>) and, for
+the registry, the lab PC address in /etc/docker/daemon.json "insecure-registries" (or use setup --no-registry).""",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     radxa_sub = radxa.add_subparsers(dest="action", metavar="<action>", required=True)
 
@@ -462,12 +506,13 @@ The Radxas need ssh keys from this PC (ssh-copy-id ubuntu@<ip>) and, for the reg
         return p
 
     action("qemu", "Register QEMU arm64 emulation on this PC (needed once per boot for `build`)")
-    b = action("build", "Cross-build the linux/arm64 image (docker/Dockerfile.radxa)")
+    b = action("build", "Cross-build the linux/arm64 image (docker/radxa/Dockerfile)")
     b.add_argument("--no-cache", action="store_true", help="Rebuild every layer from scratch")
     b.add_argument("--pull", action="store_true", help="Pull a newer version of the base ROS image")
     action("push", "Push the image to the registry on this PC (starts the registry if needed)")
-    d = action("deploy", "Push the image and pull it on the Radxas", "many")
-    d.add_argument("--no-registry", action="store_true", help="Send the whole image over ssh (docker save | load)")
+    u = action("setup", "Send the image from this PC to the Radxas and copy src/ to them", "many")
+    u.add_argument("--update", action="store_true", help="Only copy the changed src/ files, not the image")
+    u.add_argument("--no-registry", action="store_true", help="Send the whole image over ssh (docker save | load)")
     s = action("start", "Start the onboard container (RADXA_LAUNCH) on the Radxas", "many")
     s.add_argument("--launch", help='Launch instead of RADXA_LAUNCH: "<package> <file> [args]", {name} = hovercraft')
     action("stop", "Stop the onboard container on the Radxas", "many")

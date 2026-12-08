@@ -2,8 +2,9 @@
 # Holohover onboard image for the Radxas (linux/arm64): ROS 2 ros-base + the packages that run on a hovercraft
 # (flight controller / mouse sensor drivers, navigation, LQR control). Replaces Dockerfile.pibase of the old
 # holohover-docker repository.
-# Cross-built on the lab PC through QEMU and shipped to the Radxas with `./holohover radxa build|deploy`,
-# see docker/docker-compose.radxa.yml. Build args come from docker/.env (passed by the compose file).
+# Cross-built on the lab PC through QEMU and shipped to the Radxas with `./holohover radxa build|setup`,
+# see docker/radxa/docker-compose.yml. Build args come from docker/.env (passed by the compose file).
+# Nothing is compiled on the Radxas (1 GB of RAM): the workspace is compiled here.
 ARG ROS_DISTRO
 FROM ros:${ROS_DISTRO}-ros-base
 ARG ROS_DISTRO
@@ -44,18 +45,20 @@ COPY docker/scripts/setup.bash /root/setup.bash
 RUN chmod +x /usr/local/bin/holohover-entrypoint \
     && echo "source /root/setup.bash" >> /root/.bashrc
 
-# Onboard packages and their dependencies (RADXA_PACKAGES in docker/.env). Plain install (no --symlink-install):
-# the sources are baked in, nothing is mounted on the Radxa, so build/ and log/ can be dropped.
+# Onboard packages and their dependencies (RADXA_PACKAGES in docker/.env). --symlink-install: launch, config and
+# python files in install/ are links into src/holohover, where `./holohover radxa start` mounts the src/ copied
+# by `radxa setup [--update]`, so those edits need no rebuild. build/ stays (installed python files link into
+# it), only the object files are dropped. C++ changes and new files need `radxa build` + `radxa setup`.
 ARG RADXA_PACKAGES
 ARG COLCON_WORKERS
 WORKDIR /root/ros2_ws
 COPY src src/holohover
 RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
-    && MAKEFLAGS="-j${MAKE_JOBS}" colcon build \
+    && MAKEFLAGS="-j${MAKE_JOBS}" colcon build --symlink-install \
         --parallel-workers ${COLCON_WORKERS} \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
         --packages-up-to ${RADXA_PACKAGES} \
-    && rm -rf build log
+    && find build -name '*.o' -delete && rm -rf log
 
 WORKDIR /root/data
 ENTRYPOINT ["/usr/local/bin/holohover-entrypoint"]

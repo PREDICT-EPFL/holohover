@@ -27,17 +27,28 @@ The ROS2 system is designed to run on Docker containers. The image and the docke
 
 ### Radxas (onboard computers)
 
-The hovercrafts' Radxas run their own image ([`docker/Dockerfile.radxa`](docker/Dockerfile.radxa), linux/arm64, ROS 2 ros-base with the drivers, navigation and control packages). It is cross-built on the lab PC and shipped over the lab network, so the Radxas need nothing but Docker and ssh access from the lab PC:
+The hovercrafts' Radxas run their own image ([`docker/radxa/`](docker/radxa/), linux/arm64, ROS 2 ros-base with the drivers, navigation and control packages). Nothing is compiled on the Radxas: the image is cross-built on the lab PC and `setup` ships it to them together with a copy of `src/`.
+
+Before the first `setup` of a robot, give the lab PC ssh access to it, once per robot (asks for the Radxa password). `./holohover radxa` runs ssh non-interactively, so without this `setup`, `start`, etc. fail with `Permission denied (publickey,password)`:
 
 ```bash
-./holohover radxa qemu            # once per boot of the lab PC: lets docker build arm64 images (QEMU)
-./holohover radxa build           # cross-build the image (slow the first time, cached afterwards)
-./holohover radxa deploy          # push it to the registry on the lab PC, every Radxa pulls it
-./holohover radxa start h0 h1     # run the flight controller (RADXA_LAUNCH) on h0 and h1
-./holohover radxa logs h0         # follow its output; also: status, shell, stop
+ssh-copy-id ubuntu@192.168.0.108    # on the lab PC, for each robot IP in RADXA_HOSTS (docker/.env)
 ```
 
-Hovercraft IPs, user, launch file, lab PC IP and registry port are set in `docker/.env` (`RADXA_*`, `LAB_PC_IP`, `REGISTRY_PORT`). One-time setup on each Radxa: `ssh-copy-id ubuntu@<ip>` from the lab PC, and add `"insecure-registries": ["<LAB_PC_IP>:5000"]` to `/etc/docker/daemon.json` (or use `./holohover radxa deploy --no-registry`, which sends the whole image over ssh).
+Then, on the lab PC:
+
+```bash
+./holohover radxa qemu              # once per boot of the lab PC: lets docker build arm64 images (QEMU)
+./holohover radxa build             # cross-build the image (slow the first time, cached afterwards)
+./holohover radxa setup h3          # send the image to h3 (registry on the lab PC) and copy src/ to it
+./holohover radxa setup h3 --update # only copy the changed src/ files
+./holohover radxa start h3          # run the flight controller (RADXA_LAUNCH); run it again to restart
+./holohover radxa logs h3           # follow its output; also: status, shell, stop
+```
+
+The image is compiled with `--symlink-install` and `start` mounts the copied `src/` over its sources, so edits to existing launch, config and Python files only need `setup --update` and a restart. C++ changes and new files need `build` and a full `setup`. On the Radxa the copy lives in `~/holohover-<distro>/src`, ROS logs in `~/holohover-<distro>/data`.
+
+Hovercraft IPs, user, launch file, lab PC IP and registry port are set in `docker/.env` (`RADXA_*`, `LAB_PC_IP`, `REGISTRY_PORT`). Also once per Radxa (besides `ssh-copy-id`): add `"insecure-registries": ["<LAB_PC_IP>:5000"]` to `/etc/docker/daemon.json` (or use `./holohover radxa setup --no-registry`, which sends the whole image over ssh).
 
 ## Packages Overview
 
