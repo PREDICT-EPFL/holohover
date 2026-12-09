@@ -8,13 +8,14 @@
   :root { --bg:#101418; --fg:#e6e9ec; --dim:#8b949e; --stick:#e3b341; --slide:#f0605a; --ok:#56d364; --v:#58a6ff; --robot:#3fb9a6; --spin:#d2a8ff; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; overflow:hidden; }
-  .slide { display:none; height:100vh; padding:28px 48px 64px; flex-direction:column; gap:14px; }
+  /* normal page: browser zoom works; a slide taller than the window scrolls */
+  .slide { display:none; height:100vh; padding:28px 48px 64px; flex-direction:column; gap:14px; overflow-y:auto; }
   .slide.on { display:flex; }
   h1 { margin:0; font-size:30px; } h2 { margin:0; font-size:24px; }
   p, li { color:#c9d1d9; margin:0; max-width:1100px; }
   ul { margin:0; padding-left:22px; display:flex; flex-direction:column; gap:6px; }
   .row { display:flex; gap:24px; align-items:flex-start; flex:1; min-height:0; }
-  canvas { background:#0b0f13; border:1px solid #21262d; border-radius:8px; }
+  canvas { max-width:100%; height:auto; min-width:0; background:#0b0f13; border:1px solid #21262d; border-radius:8px; }
   .panel { min-width:300px; max-width:380px; display:flex; flex-direction:column; gap:10px; font-variant-numeric:tabular-nums; }
   .badge { display:inline-block; padding:2px 12px; border-radius:12px; font-weight:600; color:#111; }
   .stick { background:var(--stick); } .slidec { background:var(--slide); } .headon { background:var(--v); }
@@ -43,22 +44,24 @@
         font:26px/1.7 'Cambria Math', 'STIX Two Math', Georgia, serif; color:var(--fg); }
   code { background:#161b22; padding:1px 5px; border-radius:4px; }
   .note { color:var(--dim); font-size:13px; }
+  details.more summary { cursor:pointer; color:var(--dim); font-size:14px; }
+  details.more summary::before { content:'＋ '; } details.more[open] summary::before { content:'－ '; }
+  details.more[open] { display:flex; flex-direction:column; gap:8px; }
 </style>
 </head>
 <body>
 
 <section class="slide">
   <h1>Hovercraft–puck impact: what the fitted model does</h1>
-  <p>Recordings of 2026-11-28. Run 1: 35 head-on hits. Run 2: 13 oblique hits. The hovercraft (h3) holds position at the origin while the puck is launched at it at 0.8–2.7 m/s. Notation of <code>docs/puck_collision_models.md</code>: puck m, r, v, ω; hovercraft m<sub>H</sub>, r<sub>H</sub>, v<sub>H</sub>, ω<sub>H</sub>.</p>
+  <p>Recordings of 2026-12-08: six runs, <b>235 hits</b>. The hovercraft (h3) holds position at the origin and <b>spins</b> at ω<sub>H</sub> = 0, 0.3, 1, 3, 12 and −12 rad/s while the puck is launched at it at 0.3–2.8 m/s. Notation of <code>docs/puck_collision_models.md</code>: puck m, r, v, ω; hovercraft m<sub>H</sub>, r<sub>H</sub>, v<sub>H</sub>, ω<sub>H</sub>.</p>
   <ul>
     <li><b>Walton model with two bodies</b> ("M2" in the findings): the same law as at the wall, but here the other body <b>recoils and can spin</b>.</li>
-    <li><b>Normal</b>: restitution that drops with speed, e<sub>n</sub> ≈ 0.72 − 0.05·|u<sub>n</sub>| (0.62 ± 0.03 at 2 m/s). It is much softer than the wall (e<sub>n</sub> ≈ 0.9).</li>
-    <li><b>Masses weighed</b> (2026-12-03): m = 23.8 g, m<sub>H</sub> = 144.5 g with battery, so m/m<sub>H</sub> = 0.165. Fitted from the recoil, the puck mass comes out at 24.5 g, within 3 %. The findings' 0.146 was 11 % low.</li>
-    <li><b>Tangential</b>: Coulomb μ ≈ 0.07 with e<sub>t</sub> = 0 (friction capped at sticking). Only the oblique hits show it.</li>
-    <li>Prediction: exit speed ±0.06–0.10 m/s, exit direction ±4–5°. The ~5° is real shot-to-shot scatter, far above the 0.2° noise.</li>
-    <li>The hovercraft's <b>yaw kick</b> Δω<sub>H</sub> ≈ +0.6 rad/s per hit is <b>not in the model</b>.</li>
+    <li><b>Normal</b>: restitution <b>e<sub>n</sub> = 0.705</b>, one value for every speed (the planner's e). It is softer than the wall (e<sub>n</sub> ≈ 0.9). The 2026-11-28 runs gave 0.62.</li>
+    <li><b>Masses weighed</b> (2026-12-03): m = 23.8 g, m<sub>H</sub> = 144.5 g with battery, so m/m<sub>H</sub> = 0.165.</li>
+    <li><b>Tangential, one regime at a time</b>: the sticking hits only show e<sub>t</sub>, the sliding hits only show μ. Fitted on each group separately: <b>e<sub>t</sub> = −0.03 ± 0.03 → 0</b> (113 sticking hits) and <b>μ = 0.082 ± 0.005</b> (122 sliding hits).</li>
+    <li>Prediction: exit direction ±5.2° (±9.1° with μ = 0), exit speed ±0.07 m/s.</li>
   </ul>
-  <p class="note">← → or click to change slides. Source: <code>findings-robot-puck-impact-2026-11-28.md</code>; measured points: <code>docker/data/collisions-robot-puck/hits.yaml</code>.</p>
+  <p class="note">← → or click to change slides. Measured points: <code>docker/data/collisions-robot-puck/hits_20261208_weighed.yaml</code>; regime split: <code>regimes.py</code> → <code>regimes.json</code> in the same folder.</p>
 </section>
 
 <section class="slide">
@@ -66,7 +69,7 @@
   <div class="row">
     <canvas id="cDiag" width="900" height="440"></canvas>
     <div class="panel">
-      <p><b>n</b>: unit contact normal, from the hovercraft to the puck. The normal impulse P<sub>n</sub> acts along it. Contact distance 0.106 ± 0.002 m (r + r<sub>H</sub>).</p>
+      <p><b>n</b>: unit contact normal, from the hovercraft to the puck. The normal impulse P<sub>n</sub> acts along it. Contact distance 0.102 ± 0.002 m (r + r<sub>H</sub> = 0.105 m).</p>
       <p><b>t</b> = ẑ × n: unit tangent.</p>
       <p><span style="color:var(--v)">u<sub>n</sub></span> = (v − v<sub>H</sub>)·n &lt; 0 while the bodies approach. The hovercraft holds still, so this is the puck's own normal speed.</p>
       <p><span style="color:var(--slide)">u<sub>t</sub></span> = (v − v<sub>H</sub>)·t − rω − r<sub>H</sub>ω<sub>H</sub>: the slip of the two rims against each other.</p>
@@ -81,7 +84,7 @@
     <canvas id="cHead" width="900" height="440"></canvas>
     <div class="panel" id="pHead"></div>
   </div>
-  <p>The hovercraft takes part of the impulse and recoils, Δv<sub>H</sub> = −P<sub>n</sub>n/m<sub>H</sub>. Its controller pulls it back afterwards, which is not in the model. The puck comes back much slower than off a wall: it loses energy to the softer contact (e<sub>n</sub> ≈ 0.62) and to the recoil.</p>
+  <p>The hovercraft takes part of the impulse and recoils, Δv<sub>H</sub> = −P<sub>n</sub>n/m<sub>H</sub>. Its controller pulls it back afterwards, which is not in the model. The puck comes back much slower than off a wall: it loses energy to the softer contact (e<sub>n</sub> = 0.705) and to the recoil.</p>
 </section>
 
 <section class="slide">
@@ -90,7 +93,7 @@
     <canvas id="cObl" width="900" height="440"></canvas>
     <div class="panel" id="pObl"></div>
   </div>
-  <p>The rims slip against each other (u<sub>t</sub> ≠ 0). Here M<sub>t</sub>|u<sub>t</sub>| &gt; μP<sub>n</sub>, so the contact <b>slides</b> and P<sub>t</sub> = μP<sub>n</sub>. P<sub>t</sub> tilts the exit towards n and gives opposite spins: Δω = −rP<sub>t</sub>/I, Δω<sub>H</sub> = −r<sub>H</sub>P<sub>t</sub>/I<sub>H</sub>. Without friction (μ = 0) the exit-direction error rises from ~4° to ~9° on run 2.</p>
+  <p>The rims slip against each other (u<sub>t</sub> ≠ 0). Here M<sub>t</sub>|u<sub>t</sub>| &gt; μP<sub>n</sub>, so the contact <b>slides</b> and P<sub>t</sub> = μP<sub>n</sub>. P<sub>t</sub> tilts the exit towards n and gives opposite spins: Δω = −rP<sub>t</sub>/I, Δω<sub>H</sub> = −r<sub>H</sub>P<sub>t</sub>/I<sub>H</sub>. Over the 235 hits, μ = 0 raises the exit-direction error from 5.2° to 9.1°.</p>
 </section>
 
 <section class="slide">
@@ -108,7 +111,7 @@
         <input id="sWH" type="range" min="-15" max="15" step="0.5" value="0"></label>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button data-p="2,0,0,0">head-on</button>
-        <button data-p="1.5,30,0,0">run 2 (30°)</button>
+        <button data-p="1.5,30,0,0">oblique (30°)</button>
         <button data-p="1.5,60,0,0">grazing</button>
         <button data-p="0.8,0,0,0">slow</button>
         <button data-p="1,0,0,3">spin 3 rad/s (stick)</button>
@@ -118,15 +121,14 @@
       <details class="adv">
         <summary>Advanced: model coefficients</summary>
         <div class="coef">
-          <label><span>e<sub>n,0</sub></span><input id="iE0" type="number" step="0.01"></label>
-          <label><span>k (per m/s)</span><input id="iK" type="number" step="0.01"></label>
+          <label><span>e<sub>n</sub></span><input id="iE0" type="number" step="0.01"></label>
           <label><span>μ</span><input id="iMU" type="number" step="0.005" min="0"></label>
           <label><span>e<sub>t</sub></span><input id="iET" type="number" step="0.05" min="-1" max="1"></label>
           <label><span>m/m<sub>H</sub></span><input id="iQ" type="number" step="0.005" min="0.01"></label>
         </div>
         <div id="lCoef"></div>
         <div style="display:flex;gap:6px">
-          <button id="bFit">findings, weighed m</button><button id="bHits">hits.yaml (weighed)</button><button id="bMu0">μ = 0</button>
+          <button id="bFit">2026-12-08, per regime</button><button id="bHits">2026-11-28 findings</button><button id="bMu0">μ = 0</button>
         </div>
       </details>
     </div>
@@ -134,15 +136,22 @@
 </section>
 
 <section class="slide">
-  <h2>5 · Restitution drops with impact speed</h2>
+  <h2>5 · Normal restitution: e<sub>n</sub> = 0.705</h2>
   <div class="row">
     <canvas id="cE" width="900" height="440"></canvas>
     <div class="panel">
-      <p>Each dot is one measured hit: e<sub>n</sub> = −u<sub>n</sub>′/u<sub>n</sub>, the separation speed over the approach speed. <span style="color:var(--v)">●</span> run 1 (head-on), <span style="color:var(--stick)">●</span> run 2 (oblique).</p>
-      <p><span style="color:var(--fg)">—</span> findings: e<sub>n</sub> = 0.72 − 0.05·|u<sub>n</sub>|.<br><span style="color:var(--dim)">- -</span> straight line through these points: e<sub>n</sub> ≈ 0.78 − 0.08·|u<sub>n</sub>|.</p>
-      <p>The trend is the same. The offset of about ±0.03 matches how much e<sub>n</sub> shifts with the fit window.</p>
-      <p>Faster hits are <b>less</b> elastic: the bumper and the hovercraft frame flex more. The wall, at e<sub>n</sub> ≈ 0.90, shows no clear trend.</p>
-      <p class="note">The white line is the model's current e<sub>n</sub>(|u<sub>n</sub>|) from slide 4.</p>
+      <p>Each dot is one measured hit: e<sub>n</sub> = −u<sub>n</sub>′/u<sub>n</sub>, the separation speed over the approach speed.<br>
+        <span style="white-space:nowrap"><span style="color:var(--v)">●</span> ω<sub>H</sub> 0–1</span>&nbsp;&nbsp;
+        <span style="white-space:nowrap"><span style="color:var(--robot)">●</span> ω<sub>H</sub> 3</span>&nbsp;&nbsp;
+        <span style="white-space:nowrap"><span style="color:var(--spin)">●</span> ω<sub>H</sub> ±12 rad/s</span></p>
+      <table style="font-size:14px">
+        <tr><td></td><td>e<sub>n</sub></td><td>RMS error</td></tr>
+        <tr><td><span style="color:var(--fg)">—</span> <b>used</b> (fit of all hits)</td><td><b>0.705</b></td><td>0.055</td></tr>
+        <tr><td><span style="color:var(--dim)">- -</span> 2026-11-28</td><td>0.617</td><td></td></tr>
+      </table>
+      <p>The six runs of 2026-12-08 agree within 0.02, and spinning does not change e<sub>n</sub>. The 2026-11-28 runs are 0.09 lower: something in the contact changed between the two days.</p>
+      <p>The dots drift down with speed: about 0.75 at 1 m/s, 0.71 at 2 m/s. The single value fits the fast shots best. A speed-dependent e<sub>n</sub> is a suggestion in the takeaways.</p>
+      <p class="note">The white line is the model's current e<sub>n</sub> from slide 4.</p>
     </div>
   </div>
 </section>
@@ -155,37 +164,64 @@
       <div id="tPred"></div>
       <p>Left: exit direction of v′ (180° = straight back along −x). Right: exit speed |v′|. Each dot is one hit, predicted from its measured state before the impact. The diagonal is a perfect prediction.</p>
       <p>Most of the remaining scatter is <b>real</b>: the same shot does not exit the same way twice (OptiTrack noise is ~0.2°). That spread limits how accurately a shot can be aimed.</p>
-      <p class="note">The points come from <code>identify.py hits</code>, which uses different pre/post windows from the findings. It gives larger direction errors than the findings' 4–5° but the same ranking. The numbers update with the coefficients on slide 4.</p>
+      <p class="note">The points come from <code>identify.py hits</code>. The numbers update with the coefficients on slide 4.</p>
     </div>
   </div>
 </section>
 
-<section class="slide">
-  <h2>7 · The hovercraft yaw kick: real, and not in the model</h2>
+<section class="slide hidden">  <!-- hidden: hovercraft side, not part of the puck model -->
+  <h2>7 · The hovercraft yaw kick: friction, not a CoM offset</h2>
   <div class="row">
     <canvas id="cYaw" width="900" height="440"></canvas>
     <div class="panel">
-      <p>Every hit spins the hovercraft by Δω<sub>H</sub> ≈ <b>+0.6 rad/s</b> (positive in 85–90 % of hits), including head-on ones. For a head-on hit P<sub>t</sub> = 0, so the model predicts Δω<sub>H</sub> = −r<sub>H</sub>P<sub>t</sub>/I<sub>H</sub> = <b>0</b>.</p>
-      <p><b>The impact causes it, not the controller.</b> ω<sub>H</sub> jumps in the frame that contains the contact (median +1.05 rad/s). The motor commands do not change until ~13 ms after contact.</p>
-      <p>The controller then damps it, slowly: +0.4 rad/s at 100 ms, +0.13 at 200–300 ms. Translation recovery takes up the thrust budget (motors saturated at 21–45 ms).</p>
-      <p>Candidate cause: the centre of mass is offset from the geometric centre. P<sub>n</sub> then has a lever arm d: Δω<sub>H</sub> = d·P<sub>n</sub>/I<sub>H</sub>.</p>
-      <div id="tYaw"></div>
-      <p class="note">The curve is a sketch drawn through the numbers above, not a recording.</p>
+      <p>Median Δω<sub>H</sub> per hit in each run. <span style="color:var(--robot)">■</span> measured, <span style="color:var(--dim)">■</span> model (μ = 0.082, e<sub>t</sub> = 0).</p>
+      <p><b>2026-11-28</b>: every hit kicked the hovercraft by +0.6 rad/s, head-on ones included, which the model can't produce. A CoM offset of ~3 mm would explain it.</p>
+      <p><b>2026-12-08, ω<sub>H</sub> = 0</b>: +0.12 rad/s measured, −0.13 in the model. The kick is 5× smaller.</p>
+      <p><b>Spinning</b>: friction on the slipping rim brakes the spin, so Δω<sub>H</sub> opposes ω<sub>H</sub> and <b>flips sign</b> with it. A CoM offset would kick the same way both times. The model has the sign right, but at ±12 rad/s it brakes 0.35–0.5 rad/s too little (−0.75 vs −1.10 and +0.77 vs +1.27).</p>
     </div>
   </div>
 </section>
 
 <section class="slide">
-  <h2>8 · Why the next run spins the hovercraft</h2>
+  <h2>7 · Spinning the hovercraft: sticking and sliding hits</h2>
   <div class="row">
     <canvas id="cSpin" width="900" height="440"></canvas>
     <div class="panel">
-      <p>x: slip ratio |u<sub>t</sub>|/|u<sub>n</sub>| before the hit. y: how much the hit changed the slip, |Δu<sub>t</sub>|/|u<sub>n</sub>|. Dots are the measured hits: <span style="color:var(--v)">●</span> run 1, <span style="color:var(--stick)">●</span> run 2.</p>
-      <p><b>Slide</b> (right of the kink): flat at (1+e<sub>t</sub>)·μ(1+e<sub>n</sub>)M<sub>n</sub>/M<sub>t</sub>. Only the <b>product μ(1+e<sub>t</sub>)</b> shows. The three curves have the same plateau, so run 2 can't tell them apart.</p>
-      <p><b>Stick</b> (left of the kink): slope 1 + e<sub>t</sub>. This separates e<sub>t</sub> from μ. Run 1 is in the stick regime, but its slip is so small that the slopes differ by less than the noise floor (grey band, mostly the puck's spin noise).</p>
-      <p><b>Spinning the hovercraft</b> adds slip r<sub>H</sub>ω<sub>H</sub> on a head-on shot. That fills the green band, where the curves separate. Top axis: the ω<sub>H</sub> that gives each slip ratio at |u<sub>n</sub>| = 1 m/s.</p>
-      <p>White dot: the state set on the <b>Try it</b> slide. Move its ω<sub>H</sub> slider to see where a spinning hit lands.</p>
-      <p>Spinning both ways also separates the friction yaw kick, which flips with ω<sub>H</sub>, from a CoM offset, which doesn't. Contacts at every body angle make the offset vector d identifiable.</p>
+      <p>x: slip ratio |u<sub>t</sub>|/|u<sub>n</sub>| before the hit. y: how much the hit changed the slip, |Δu<sub>t</sub>|/|u<sub>n</sub>|. One dot per hit:<br>
+        <span style="white-space:nowrap"><span style="color:var(--stick)">●</span> sticking</span>&nbsp;&nbsp;
+        <span style="white-space:nowrap"><span style="color:var(--slide)">●</span> sliding</span></p>
+      <table style="font-size:14px">
+        <tr><td></td><td>hits</td><td>RMS about the white line</td></tr>
+        <tr><td style="color:var(--stick)">sticking</td><td>113</td><td>0.042</td></tr>
+        <tr><td style="color:var(--slide)">sliding</td><td>122</td><td>0.138</td></tr>
+      </table>
+      <p><b>Stick</b>: slope 1 → e<sub>t</sub> = 0. <b>Slide</b>: flat → μ. Spinning the hovercraft filled both branches (top axis).</p>
+      <details class="more"><summary>how to read it</summary>
+      <p class="note">Sticking fits to the noise floor. The sliding scatter comes mostly from the contact direction n, uncertain by ~3° when the hull spins, and from the puck spin: the puck spins ~15 % less than a uniform disc would (possibly heavier at the rim).</p>
+      <p><b>Stick</b> (left of the kink): slope 1 + e<sub>t</sub>. Only e<sub>t</sub> shows. The dots follow slope 1 (the white line), so e<sub>t</sub> ≈ 0: the contact stops the slip and gives nothing back.</p>
+      <p><b>Slide</b> (right): flat at (1 + e<sub>t</sub>)·μ(1 + e<sub>n</sub>)M<sub>n</sub>/M<sub>t</sub>. Only μ(1 + e<sub>t</sub>) shows.</p>
+      <p>The spin adds slip r<sub>H</sub>ω<sub>H</sub> to head-on shots (top axis). At ω<sub>H</sub> ≤ 1 rad/s 69 of 119 hits stick. At ±12 rad/s 63 of 93 slide. That fills both branches.</p>
+      <p class="note">White line: fitted model (e<sub>n</sub> = 0.705). The split uses each hit's measured P<sub>n</sub>, so a few dots sit on the other side of the kink. White dot: the <b>Try it</b> state.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>8 · Two fits, one per regime: e<sub>t</sub> from sticking, μ from sliding</h2>
+  <div class="eq" style="font-size:20px;line-height:1.6;padding:8px 24px;align-self:flex-start">
+    P<sub>t</sub> = −sgn(u<sub>t</sub>) (1 + e<sub>t</sub>) · min( M<sub>t</sub>|u<sub>t</sub>| , μP<sub>n</sub> )<br>
+    <span style="color:var(--stick)">stick</span>, M<sub>t</sub>|u<sub>t</sub>| ≤ μP<sub>n</sub>: &nbsp;P<sub>t</sub> = −(1 + e<sub>t</sub>) M<sub>t</sub>u<sub>t</sub> &nbsp;⇒&nbsp; u<sub>t</sub>′ = −e<sub>t</sub>u<sub>t</sub> &nbsp;<span style="color:var(--dim)">(no μ: only e<sub>t</sub>)</span><br>
+    <span style="color:var(--slide)">slide</span>, M<sub>t</sub>|u<sub>t</sub>| &gt; μP<sub>n</sub>: &nbsp;|P<sub>t</sub>| / P<sub>n</sub> = (1 + e<sub>t</sub>) μ &nbsp;<span style="color:var(--dim)">(no u<sub>t</sub>: μ, given e<sub>t</sub>)</span>
+  </div>
+  <div class="row">
+    <canvas id="cReg" width="900" height="440"></canvas>
+    <div class="panel">
+      <p><b>Split</b>: each hit goes through the model's own test, M<sub>t</sub>|u<sub>t</sub>| ≤ μP<sub>n</sub>, with P<sub>n</sub> measured from the puck's momentum change. μ and the split are iterated together; they settle after 3 rounds.</p>
+      <p><b>Left, sticking</b> (113 hits; the 94 with |u<sub>t</sub>| &gt; 0.1 m/s are fitted): u<sub>t</sub>′ = −e<sub>t</sub>u<sub>t</sub> by least squares → <b>e<sub>t</sub> = −0.03 ± 0.03</b>, so e<sub>t</sub> = 0.</p>
+      <p><b>Right, sliding</b> (122 hits): P<sub>t</sub>/P<sub>n</sub> = (1 + e<sub>t</sub>)μ, flat in the slip → median <b>μ = 0.082 ± 0.005</b> (quartiles 0.054–0.111).</p>
+      <p>The joint fit of all hits gave μ = 0.075 with e<sub>t</sub> stuck at its bound 0. Sticking hits don't depend on μ, but they still pulled it down. Fitting each regime separately removes that.</p>
+      <p class="note">± : bootstrap over hits. Script: <code>docker/data/collisions-robot-puck/regimes.py</code>.</p>
     </div>
   </div>
 </section>
@@ -193,24 +229,24 @@
 <section class="slide">
   <h1>Takeaways</h1>
   <ul>
-    <li>Hovercraft–puck contact uses the Walton law with a <b>recoiling, spinning</b> partner. Weighed mass ratio m/m<sub>H</sub> = 0.165 → a 2 m/s head-on hit pushes the hovercraft back at |v<sub>H</sub>′| ≈ 0.46 m/s.</li>
-    <li>It is <b>soft</b>: e<sub>n</sub> ≈ 0.62 at 2 m/s, falling with speed (0.72 − 0.05·|u<sub>n</sub>|). A puck returns at about half of its approach speed, not 0.9×.</li>
-    <li>Friction μ ≈ 0.07 (e<sub>t</sub> = 0) matters only off-centre. It bends the exit towards n and halves the direction error on oblique hits.</li>
-    <li>Prediction floor: ~5° in direction and ~0.07 m/s in speed. That limits how precisely a shot can be aimed.</li>
-    <li>The hovercraft gets a Δω<sub>H</sub> ≈ +0.6 rad/s yaw kick that the model lacks. A CoM offset of ~3 mm would explain it. A heading sweep would separate a CoM offset from contact friction.</li>
-    <li><b>Next run: spin the hovercraft</b> (±3 to ±12 rad/s, head-on shots at about 1 m/s). Sliding hits only show μ(1+e<sub>t</sub>). e<sub>t</sub> needs stick-regime hits with a large slip, and the data so far has almost none (slide 8).</li>
-    <li>The weighed masses confirm the recoil-based identification: the puck mass fitted from the recoil (24.5 g) is within 3 % of the scale's 23.8 g. Refitting with the weighed masses changes e<sub>n</sub>, μ and e<sub>t</sub> by less than their uncertainty.</li>
+    <li>Hovercraft–puck contact uses the Walton law with a <b>recoiling, spinning</b> partner. Weighed mass ratio m/m<sub>H</sub> = 0.165.</li>
+    <li><b>Normal</b>: e<sub>n</sub> = 0.705 (RMS 0.055). This is 0.09 above the 2026-11-28 runs: something in the contact changed between the two days. Check it before pooling them.</li>
+    <li><b>Tangential, one regime at a time</b>: the sticking hits give <b>e<sub>t</sub> = 0</b> (−0.03 ± 0.03), so the contact kills the slip and gives none back. The sliding hits give <b>μ = 0.082 ± 0.005</b>. Spinning the hovercraft is what filled both regimes.</li>
+    <li>For the simulator and planner: e = 0.705, μ = 0.082, e<sub>t</sub> = 0. With e<sub>t</sub> = 0 the sliding law needs no (1 + e<sub>t</sub>) factor.</li>
+    <li>Prediction floor: 5.2° in exit direction and 0.07 m/s in exit speed. With μ = 0 the direction error is 9.1°.</li>
+    
+    <li><b>Suggestion</b>: e<sub>n</sub> drops with impact speed, from about 0.75 at 1 m/s to 0.71 at 2 m/s (slide 5). A speed-dependent e<sub>n</sub> lowers its RMS error from 0.055 to 0.044. That shifts the exit speed by less than the 0.07 m/s floor for real shots, so it only pays off for slow, precise touches.</li>
   </ul>
 </section>
 
 <section class="slide">
   <h2>Appendix · Impulse at the contact (hit, two moving bodies)</h2>
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px">
-    <div class="eq">P<sub>n</sub> = −(1 + e<sub>n</sub>) M<sub>n</sub> u<sub>n</sub>,&nbsp;&nbsp; e<sub>n</sub> = e<sub>n,0</sub> − k|u<sub>n</sub>|</div>
+    <div class="eq">P<sub>n</sub> = −(1 + e<sub>n</sub>) M<sub>n</sub> u<sub>n</sub></div>
     <div class="eq">P<sub>t</sub> = −sgn(u<sub>t</sub>) (1 + e<sub>t</sub>) min( M<sub>t</sub>|u<sub>t</sub>| , μ P<sub>n</sub> )</div>
     <div class="eq">1/M<sub>n</sub> = 1/m + 1/m<sub>H</sub>,&nbsp;&nbsp; 1/M<sub>t</sub> = (1 + 1/κ)/m + (1 + 1/κ<sub>H</sub>)/m<sub>H</sub></div>
     <div class="eq">Δv = (P<sub>n</sub>n + P<sub>t</sub>t)/m,&nbsp; Δω = −rP<sub>t</sub>/I,&nbsp; Δv<sub>H</sub> = −(P<sub>n</sub>n + P<sub>t</sub>t)/m<sub>H</sub>,&nbsp; Δω<sub>H</sub> = −r<sub>H</sub>P<sub>t</sub>/I<sub>H</sub></div>
-    <p class="note">Notation and law of <code>docs/puck_collision_models.md</code> §1 and §3, with e<sub>n</sub> depending on the approach speed. The findings' fit uses e<sub>t</sub> = 0. κ = 1/2 (uniform disk), κ<sub>H</sub> = I<sub>H</sub>/(m<sub>H</sub>r<sub>H</sub>²) ≈ 0.41. With m<sub>H</sub>, I<sub>H</sub> → ∞ this is the wall law. Code: <code>robot_hits.impact</code>.</p>
+    <p class="note">Notation and law of <code>docs/puck_collision_models.md</code> §1 and §3. Fitted 2026-12-08: e<sub>n</sub> = 0.705, μ = 0.082 (sliding hits), e<sub>t</sub> = 0 (sticking hits). κ = 1/2 (uniform disk), κ<sub>H</sub> = I<sub>H</sub>/(m<sub>H</sub>r<sub>H</sub>²) ≈ 0.41. With m<sub>H</sub>, I<sub>H</sub> → ∞ this is the wall law. Code: <code>robot_hits.impact</code>.</p>
   </div>
 </section>
 
@@ -218,13 +254,13 @@
 
 <script>
 // ---------- model (robot_hits.impact; notation of docs/puck_collision_models.md) ----------
-const FIT  = { E0: 0.72, K: 0.05, MU: 0.07, ET: 0, Q: 0.0238 / 0.1445 }; // findings-robot-puck-impact-2026-11-28.md, weighed masses (2026-12-03)
-const HITS_FIT = { E0: 0.617, K: 0, MU: 0.057, ET: 0.177, Q: 0.0238 / 0.1445 }; // hits.yaml 2026-12-03 (constant e_n, weighed masses)
+const FIT  = { E0: 0.705, MU: 0.082, ET: 0, Q: 0.0238 / 0.1445 }; // 2026-12-08: e_n joint fit (hits_20261208_weighed.yaml), mu from sliding / e_t from sticking hits (regimes.py)
+const HITS_FIT = { E0: 0.617, MU: 0.057, ET: 0.177, Q: 0.0238 / 0.1445 }; // hits.yaml 2026-11-28 runs, fitted 2026-12-03 (constant e_n, weighed masses)
 const RP = 0.035, RR = 0.07, MR = 0.1445, IR = 0.000294;             // hovercraft: weighed 2026-12-03, inertia holohover_params_new.yaml
-let E0, K, MU, ET, Q;
-function setCoeffs(c) { ({ E0, K, MU, ET, Q } = c); }
+let E0, MU, ET, Q;
+function setCoeffs(c) { ({ E0, MU, ET, Q } = c); }
 setCoeffs(FIT);
-const eOf = un => Math.max(0, Math.min(1, E0 - K * un));
+const eOf = un => Math.max(0, Math.min(1, E0));   // constant e_n (speed trend: takeaways)
 
 // vp, vr: [x, y] m/s; wp, wr: rad/s; n: unit vector robot -> puck. Real masses (kg) for the yaw numbers.
 function impact(vp, wp, vr, wr, n) {
@@ -243,6 +279,17 @@ function impact(vp, wp, vr, wr, n) {
     vp2: [vp[0] + P[0] / mp, vp[1] + P[1] / mp], vr2: [vr[0] - P[0] / mr, vr[1] - P[1] / mr],
     wp2: wp - RP * Pt / Ip, wr2: wr - RR * Pt / IR };
 }
+// planner today: shot_mpc/model.impact (Box2D contact, restitution 0.8, friction 0.0632 in shot_planner_config.yaml;
+// spins left out of the slip), weighed masses as for the Walton model
+const PLAN = { E: 0.8, MU: 0.0632 };
+function plannerImpact(vp, vr, n) {
+  const t = [-n[1], n[0]], d = [vr[0] - vp[0], vr[1] - vp[1]];
+  const vn = d[0] * n[0] + d[1] * n[1], ut = d[0] * t[0] + d[1] * t[1];
+  if (vn <= 0) return null;
+  const q = Q, kap = (1 + PLAN.E) / (1 + q), f = Math.max(-PLAN.MU * vn, Math.min(PLAN.MU * vn, ut / (3 * (1 + PLAN.E))));
+  const j = [vn * n[0] + f * t[0], vn * n[1] + f * t[1]];
+  return { vp2: [vp[0] + kap * j[0], vp[1] + kap * j[1]], vr2: [vr[0] - kap * q * j[0], vr[1] - kap * q * j[1]] };
+}
 // approach along +x at speed s, offset angle phi (deg) -> contact normal n
 function shot(spd, phiDeg, rw, wH = 0) {
   const phi = phiDeg * Math.PI / 180;
@@ -255,14 +302,14 @@ const angDeg = v => Math.atan2(v[1], v[0]) * 180 / Math.PI;
 // ---------- animated top view ----------
 const SC = 900;          // px per metre
 const SLOW = 0.35;       // slow motion
-function makeScene(canvas, getState, panel) {
+function makeScene(canvas, getState, panel, cmp = false) {
   const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height, ox = W * 0.58, oy = H / 2;
   let t0 = performance.now(), key = '';
   const rP = RP * SC, rR = RR * SC, D = (RP + RR) * SC;
   function frame(now) {
     const st = getState(), k = JSON.stringify(st);
     if (k !== key) { key = k; t0 = now; }
-    const imp = impact(st.vp, st.wp, st.vr, st.wr, st.n);
+    const imp = impact(st.vp, st.wp, st.vr, st.wr, st.n), pl = cmp ? plannerImpact(st.vp, st.vr, st.n) : null;
     const cxP = ox + st.n[0] * D, cyP = oy - st.n[1] * D;           // puck centre at contact (screen)
     const T1 = 380 / (st.spd * SC * SLOW), T2 = 1.5, TP = 0.7;
     const t = ((now - t0) / 1000) % (T1 + T2 + TP);
@@ -272,6 +319,7 @@ function makeScene(canvas, getState, panel) {
     ctx.beginPath(); ctx.moveTo(ox - st.n[0] * 400, oy + st.n[1] * 400); ctx.lineTo(ox + st.n[0] * 400, oy - st.n[1] * 400); ctx.stroke();
     ctx.lineWidth = 2; ctx.strokeStyle = '#6e7681';
     ctx.beginPath(); ctx.moveTo(cxP - st.vp[0] * 400, cyP + st.vp[1] * 400); ctx.lineTo(cxP, cyP); ctx.stroke();
+    if (pl) { ctx.setLineDash([6, 5]); ctx.strokeStyle = '#8b949e'; ctx.beginPath(); ctx.moveTo(cxP, cyP); ctx.lineTo(cxP + pl.vp2[0] * 400, cyP - pl.vp2[1] * 400); ctx.stroke(); ctx.setLineDash([]); }
     if (imp) { ctx.strokeStyle = imp.stick ? '#e3b341' : '#f0605a'; ctx.beginPath(); ctx.moveTo(cxP, cyP); ctx.lineTo(cxP + imp.vp2[0] * 400, cyP - imp.vp2[1] * 400); ctx.stroke(); }
     ctx.setLineDash([]);
     let px, py, pa, rx = ox, ry = oy, ra = 0, phase, vArrow = null, rArrow = null;
@@ -291,12 +339,24 @@ function makeScene(canvas, getState, panel) {
       const cx = ox + st.n[0] * rR, cy = oy - st.n[1] * rR, tt = [-st.n[1], st.n[0]], L = RR * st.wr * 60;
       arrow(cx, cy, cx + tt[0] * L, cy - tt[1] * L, '#56d364', 'r_H ω_H');
     }
+    if (pl && phase === 'after') {   // ghost puck: where the planner's model sends it
+      const d = Math.min(t - T1, T2) * SLOW;
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = '#8b949e'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.arc(cxP + pl.vp2[0] * SC * d, cyP - pl.vp2[1] * SC * d, rP, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#8b949e'; ctx.font = '13px system-ui'; ctx.fillText('planner', cxP + pl.vp2[0] * SC * d - 22, cyP - pl.vp2[1] * SC * d - rP - 8);
+    }
     disc(px, py, rP, pa, '#c9d1d9');
     if (vArrow) arrow(px, py, px + vArrow[0] * 60, py - vArrow[1] * 60, '#58a6ff', 'v');
     if (rArrow) arrow(rx, ry, rx + rArrow[0] * 60 * 2, ry - rArrow[1] * 60 * 2, '#3fb9a6', 'v_H′ ×2');
     ctx.fillStyle = '#8b949e'; ctx.font = '14px system-ui';
     ctx.fillText(phase + ' (slow motion ×' + Math.round(1 / SLOW) + ')', 14, 22);
     if (imp) budgetBars(14, 46, imp);
+    if (cmp) { ctx.font = '13px system-ui'; ctx.lineWidth = 2;
+      ctx.strokeStyle = '#e3b341'; ctx.beginPath(); ctx.moveTo(14, H - 34); ctx.lineTo(29, H - 34); ctx.stroke();
+      ctx.strokeStyle = '#f0605a'; ctx.beginPath(); ctx.moveTo(29, H - 34); ctx.lineTo(44, H - 34); ctx.stroke();
+      ctx.fillStyle = '#e6e9ec'; ctx.fillText('Walton, fitted (ours): yellow stick, red slide', 52, H - 30);
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = '#8b949e'; ctx.beginPath(); ctx.moveTo(14, H - 14); ctx.lineTo(44, H - 14); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#8b949e'; ctx.fillText('planner today (e = 0.8, μ = 0.063, spins ignored)', 52, H - 10); }
     if (panel) panel(imp, st);
     requestAnimationFrame(frame);
   }
@@ -329,7 +389,7 @@ function makeScene(canvas, getState, panel) {
   requestAnimationFrame(frame);
 }
 
-function table(imp, st) {
+function table(imp, st, cmp) {
   if (!imp) return '<p>no contact</p>';
   const f = (v, d = 3) => (v >= 0 ? '+' : '') + v.toFixed(d);
   const head = Math.abs(st.phi) < 0.5 && Math.abs(st.wp) < 1e-6 && Math.abs(st.wr) < 1e-6;
@@ -340,17 +400,21 @@ function table(imp, st) {
   <table>
    <tr><td>|u<sub>n</sub>|</td><td>${(-imp.un).toFixed(2)} m/s → e<sub>n</sub> = ${imp.e.toFixed(3)}</td></tr>
    <tr><td>|v′|</td><td>${hyp(imp.vp2).toFixed(2)} m/s (${(100 * hyp(imp.vp2) / st.spd).toFixed(0)} % of in)</td></tr>
-   <tr><td>direction of v′</td><td>${back.toFixed(1)}° from straight back</td></tr>
+   <tr><td>direction of v′</td><td>${back.toFixed(1)}° from straight back</td></tr>${cmp ? (() => { const pl = plannerImpact(st.vp, st.vr, st.n); return pl ? `
+   <tr><td style="color:#8b949e">planner</td><td style="color:#8b949e">${hyp(pl.vp2).toFixed(2)} m/s, ${(180 - Math.abs(angDeg(pl.vp2))).toFixed(1)}°</td></tr>` : ''; })() : ''}
+  </table>
+  <details class="more"><summary>more numbers</summary><table>
    <tr><td>  tilt from P<sub>t</sub></td><td>${f(-(Math.atan2(imp.Pt, imp.Pn) * 180 / Math.PI), 1)}°</td></tr>
    <tr><td>rω</td><td>${f(st.wp * RP, 2)} → ${f(imp.wp2 * RP, 2)} m/s</td></tr>
    <tr><td>|v<sub>H</sub>′|</td><td>${hyp(imp.vr2).toFixed(3)} m/s</td></tr>
-   <tr><td>Δω<sub>H</sub> (model)</td><td>${f(imp.wr2 - st.wr, 2)} rad/s <span style="color:var(--dim)">(measured ≈ +0.6)</span></td></tr>
+   <tr><td>Δω<sub>H</sub> (model)</td><td>${f(imp.wr2 - st.wr, 2)} rad/s</td></tr>
    <tr><td>M<sub>t</sub>|u<sub>t</sub>| / μP<sub>n</sub></td><td>${(imp.need / Math.max(imp.budget, 1e-12)).toFixed(2)} ${imp.stick ? '≤ 1: stick' : '&gt; 1: slide'}</td></tr>
-   <tr><td>slip ratio |u<sub>t</sub>|/|u<sub>n</sub>|</td><td>${(Math.abs(imp.ut) / -imp.un).toFixed(2)} (dot on slide 8)</td></tr>
+   <tr><td>slip ratio |u<sub>t</sub>|/|u<sub>n</sub>|</td><td>${(Math.abs(imp.ut) / -imp.un).toFixed(2)} (dot on slide 7)</td></tr>
    <tr><td>sticks for ω<sub>H</sub> in</td><td>[${((imp.ut + RR * st.wr - imp.budget) / RR).toFixed(1)}, ${((imp.ut + RR * st.wr + imp.budget) / RR).toFixed(1)}] rad/s</td></tr>
-  </table>`;
+  </table></details>`;
 }
-function panelFn(el) { let last = ''; return (imp, st) => { const h = table(imp, st); if (h !== last) { el.innerHTML = h; last = h; } }; }
+function panelFn(el, cmp = false) { let last = ''; return (imp, st) => { const h = table(imp, st, cmp); if (h !== last) {
+  const open = el.querySelector('details.more')?.open; el.innerHTML = h; last = h; if (open) el.querySelector('details.more').open = true; } }; }
 
 // ---------- slide 1: static diagram ----------
 (function () {
@@ -397,11 +461,11 @@ function labels() {
 document.querySelectorAll('button[data-p]').forEach(b => b.addEventListener('click', () => {
   const [s, a, w, h] = b.dataset.p.split(','); sSpd.value = s; sAng.value = a; sSpin.value = w; sWH.value = h; labels();
 }));
-makeScene(document.getElementById('cPlay'), play, panelFn(document.getElementById('pPlay')));
+makeScene(document.getElementById('cPlay'), play, panelFn(document.getElementById('pPlay'), true), true);
 
 // ---------- measured hits (hits.yaml, identify.py hits) ----------
-// b: run, n: robot->puck, vp/vp2: puck before/after, wp: puck yaw rate before, vr/vr2, wr/wr2: robot, e: measured e_n
-const HITS = [{"b":1,"n":[-0.9954,0.0957],"vp":[1.1697,0.0134],"vp2":[-0.447,0.101],"wp":1.009,"vr":[-0.004,0.0175],"vr2":[0.2728,-0.0307],"wr":0.094,"wr2":-0.481,"e":0.6238},{"b":1,"n":[-0.9952,0.0974],"vp":[1.7318,0.0588],"vp2":[-0.6359,0.1395],"wp":1.234,"vr":[0.0035,0.004],"vr2":[0.4243,-0.015],"wr":0.004,"wr2":-0.087,"e":0.6241},{"b":1,"n":[-0.9985,0.0546],"vp":[1.9654,0.0038],"vp2":[-0.724,0.1684],"wp":-1.724,"vr":[0.001,-0.0005],"vr2":[0.4939,-0.0271],"wr":-0.079,"wr2":0.129,"e":0.6255},{"b":1,"n":[-0.9965,0.0832],"vp":[1.645,-0.0001],"vp2":[-0.6188,0.2199],"wp":-5.636,"vr":[0.0029,-0.0001],"vr2":[0.4196,-0.0341],"wr":0.009,"wr2":0.058,"e":0.6452},{"b":1,"n":[-0.9996,0.0294],"vp":[1.6282,-0.0402],"vp2":[-0.6162,0.0046],"wp":0,"vr":[0.0007,-0.0008],"vr2":[0.4096,0.0212],"wr":-0.042,"wr2":-0.314,"e":0.6295},{"b":1,"n":[-0.9951,0.0988],"vp":[1.5169,0.0203],"vp2":[-0.5605,0.0662],"wp":5.734,"vr":[-0.0005,0.0004],"vr2":[0.3855,-0.013],"wr":-0.035,"wr2":-0.388,"e":0.6294},{"b":1,"n":[-0.9989,0.0473],"vp":[1.5979,0.009],"vp2":[-0.5858,-0.0073],"wp":6.056,"vr":[-0.0011,-0.0012],"vr2":[0.4004,-0.0054],"wr":0.051,"wr2":-0.149,"e":0.6169},{"b":1,"n":[-0.997,0.0771],"vp":[1.6458,0.0055],"vp2":[-0.6187,0.116],"wp":-0.361,"vr":[0.003,0.0012],"vr2":[0.4076,-0.0408],"wr":-0.057,"wr2":-0.109,"e":0.6323},{"b":1,"n":[-0.9971,0.0757],"vp":[1.8167,-0.0068],"vp2":[-0.6738,0.0997],"wp":0.686,"vr":[0.0034,-0.007],"vr2":[0.4589,-0.0135],"wr":0.014,"wr2":0.249,"e":0.6294},{"b":1,"n":[-0.9993,0.0385],"vp":[1.8892,0.0065],"vp2":[-0.6383,0.0498],"wp":-0.509,"vr":[0.0032,0.0036],"vr2":[0.4449,-0.0038],"wr":0.021,"wr2":0.412,"e":0.5755},{"b":1,"n":[-0.9994,-0.0352],"vp":[1.9168,-0.0112],"vp2":[-0.7518,-0.1146],"wp":0.173,"vr":[0.0017,0.0021],"vr2":[0.4002,0.025],"wr":0.002,"wr2":0.08,"e":0.6043},{"b":1,"n":[-0.994,-0.1097],"vp":[1.9016,-0.0241],"vp2":[-0.6727,-0.2171],"wp":5.845,"vr":[0.0019,-0.0034],"vr2":[0.4063,0.0346],"wr":-0.048,"wr2":0.066,"e":0.5833},{"b":1,"n":[-0.9988,-0.0489],"vp":[1.5741,-0.0165],"vp2":[-0.5751,-0.1222],"wp":1.003,"vr":[-0.0008,-0.0024],"vr2":[0.3643,0.0264],"wr":-0.012,"wr2":0.281,"e":0.6013},{"b":1,"n":[-0.9986,-0.0523],"vp":[2.2984,-0.0274],"vp2":[-0.8667,-0.0965],"wp":-2.971,"vr":[0.0021,-0.0001],"vr2":[0.5239,0.0128],"wr":-0.039,"wr2":0.656,"e":0.6084},{"b":1,"n":[-0.9995,-0.0311],"vp":[2.2191,0.0003],"vp2":[-0.8456,-0.0601],"wp":0.82,"vr":[-0.004,0.0057],"vr2":[0.4997,0.0023],"wr":0.006,"wr2":0.036,"e":0.6061},{"b":1,"n":[-0.9973,-0.0733],"vp":[2.1823,-0.0191],"vp2":[-0.7981,-0.1263],"wp":-1.742,"vr":[-0.0001,0.0087],"vr2":[0.4875,0.017],"wr":0.004,"wr2":0.687,"e":0.5944},{"b":1,"n":[-0.9984,-0.0565],"vp":[2.0463,-0.018],"vp2":[-0.7899,-0.1799],"wp":1.173,"vr":[0.0022,-0.0003],"vr2":[0.4625,0.0313],"wr":0.062,"wr2":0.609,"e":0.6189},{"b":1,"n":[-0.9997,0.0255],"vp":[1.9487,-0.0075],"vp2":[-0.7456,0.0405],"wp":-2.825,"vr":[0.0012,-0.0004],"vr2":[0.4469,-0.0095],"wr":-0.049,"wr2":0.057,"e":0.6129},{"b":1,"n":[-0.9999,0.0114],"vp":[2.1085,-0.0123],"vp2":[-0.8172,-0.0213],"wp":0,"vr":[0.0052,0.0005],"vr2":[0.4741,-0.0126],"wr":0.024,"wr2":-0.079,"e":0.6138},{"b":1,"n":[-0.9996,-0.0298],"vp":[1.9974,-0.0054],"vp2":[-0.7538,-0.0674],"wp":3.329,"vr":[0.0058,-0.0031],"vr2":[0.4472,0.0001],"wr":-0.122,"wr2":-0.231,"e":0.6041},{"b":1,"n":[-0.9979,-0.0645],"vp":[2.3107,-0.0303],"vp2":[-0.8831,-0.1591],"wp":0.488,"vr":[0.0031,-0.001],"vr2":[0.498,0.0128],"wr":-0.035,"wr2":0.383,"e":0.6038},{"b":1,"n":[-1.0,0.0056],"vp":[2.6329,0.0336],"vp2":[-0.9687,0.0116],"wp":0,"vr":[0.0017,-0.0042],"vr2":[0.5336,-0.0236],"wr":-0.031,"wr2":0.493,"e":0.5711},{"b":1,"n":[-0.9995,-0.0307],"vp":[1.8978,-0.0248],"vp2":[-0.7236,0.0578],"wp":-6.631,"vr":[0.0074,0.0089],"vr2":[0.4552,0.019],"wr":0.115,"wr2":0.603,"e":0.6233},{"b":1,"n":[-1.0,-0.0052],"vp":[2.1934,-0.0159],"vp2":[-0.8341,-0.0706],"wp":3.582,"vr":[0.0017,0.0033],"vr2":[0.6141,-0.3297],"wr":0.027,"wr2":-0.22,"e":0.6602},{"b":1,"n":[-0.9991,0.0421],"vp":[2.0008,0.0263],"vp2":[-0.7799,0.1745],"wp":-10.173,"vr":[0.0009,-0.0017],"vr2":[0.4446,-0.0273],"wr":-0.077,"wr2":0.121,"e":0.6169},{"b":1,"n":[-1.0,-0.0027],"vp":[2.3058,-0.0053],"vp2":[-0.9973,-0.0043],"wp":-3.685,"vr":[0.0068,-0.0002],"vr2":[0.5539,-0.0087],"wr":-0.024,"wr2":0.293,"e":0.6747},{"b":1,"n":[-0.9992,-0.0391],"vp":[2.0819,-0.0208],"vp2":[-0.7987,-0.0883],"wp":-0.847,"vr":[0.0017,0.0006],"vr2":[0.4802,0.0028],"wr":-0.068,"wr2":0.258,"e":0.6168},{"b":1,"n":[-0.9992,-0.0406],"vp":[2.3811,-0.0259],"vp2":[-0.9328,-0.0825],"wp":0.402,"vr":[0.0032,0.0004],"vr2":[0.5676,0.0181],"wr":-0.01,"wr2":0.262,"e":0.6329},{"b":1,"n":[-0.9981,-0.0618],"vp":[2.2482,-0.0269],"vp2":[-0.8634,-0.112],"wp":0.886,"vr":[0.003,-0.0019],"vr2":[0.5194,0.0288],"wr":-0.077,"wr2":0.135,"e":0.6202},{"b":1,"n":[-0.9997,-0.026],"vp":[1.9785,-0.0283],"vp2":[-0.7394,-0.1762],"wp":0,"vr":[0.0088,-0.0161],"vr2":[0.4486,0.0325],"wr":-0.134,"wr2":0.269,"e":0.606},{"b":1,"n":[-0.9997,-0.0239],"vp":[2.3621,-0.0223],"vp2":[-0.9139,-0.0785],"wp":-3.389,"vr":[-0.0034,0.0016],"vr2":[0.4878,0.0051],"wr":0.029,"wr2":0.558,"e":0.5936},{"b":1,"n":[-0.9996,-0.0296],"vp":[1.773,-0.0489],"vp2":[-0.7002,-0.0786],"wp":-0.798,"vr":[0.0031,-0.0017],"vr2":[0.4227,0.0247],"wr":-0.03,"wr2":0.237,"e":0.6367},{"b":1,"n":[-0.9419,0.3358],"vp":[2.7135,0.1184],"vp2":[-0.9647,-0.1013],"wp":-2.662,"vr":[0.0067,0.0038],"vr2":[0.558,0.0364],"wr":-0.001,"wr2":0.573,"e":0.5528},{"b":1,"n":[-0.9982,-0.0602],"vp":[1.9405,-0.0576],"vp2":[-0.7343,-0.1706],"wp":0.029,"vr":[0.033,-0.0425],"vr2":[0.4175,0.0041],"wr":-0.101,"wr2":0.636,"e":0.6096},{"b":1,"n":[-0.9963,-0.0864],"vp":[1.442,-0.0228],"vp2":[-0.5599,-0.143],"wp":1.39,"vr":[-0.0053,0.0114],"vr2":[0.1505,0.3429],"wr":0.094,"wr2":0.91,"e":0.521},{"b":1,"n":[-0.9989,-0.0466],"vp":[1.4746,-0.0257],"vp2":[-0.5605,-0.1323],"wp":2.47,"vr":[0.0018,0.0002],"vr2":[0.3102,0.0168],"wr":0.031,"wr2":0.201,"e":0.5964},{"b":1,"n":[-0.9974,-0.072],"vp":[1.4408,-0.0109],"vp2":[-0.486,-0.092],"wp":0,"vr":[-0.0006,0.0043],"vr2":[0.3323,0.0354],"wr":0.007,"wr2":0.424,"e":0.5745},{"b":2,"n":[-0.9843,-0.1764],"vp":[1.858,0.0291],"vp2":[-0.645,-0.2799],"wp":-2.329,"vr":[-0.0131,0.0349],"vr2":[0.4825,0.0431],"wr":0.003,"wr2":0.821,"e":0.6339},{"b":2,"n":[-0.98,-0.1989],"vp":[1.6754,-0.003],"vp2":[-0.578,-0.3529],"wp":6.941,"vr":[0.0003,0.0001],"vr2":[0.4004,0.1287],"wr":0.071,"wr2":0.668,"e":0.6427},{"b":2,"n":[-0.9132,-0.4076],"vp":[1.5006,-0.0214],"vp2":[-0.3348,-0.6506],"wp":3.51,"vr":[-0.0032,-0.0019],"vr2":[0.3662,0.0807],"wr":0.082,"wr2":0.75,"e":0.6873},{"b":2,"n":[-0.8959,-0.4444],"vp":[1.9374,-0.0163],"vp2":[-0.415,-0.9171],"wp":0.041,"vr":[0.001,-0.0098],"vr2":[0.4364,0.0794],"wr":-0.03,"wr2":1.334,"e":0.6961},{"b":2,"n":[-0.8541,-0.5201],"vp":[1.9171,-0.0243],"vp2":[-0.0134,-1.1625],"wp":-1.156,"vr":[0.0078,0.0017],"vr2":[0.3546,0.2309],"wr":0.139,"wr2":1.274,"e":0.6425},{"b":2,"n":[-0.8699,-0.4931],"vp":[1.5523,-0.0162],"vp2":[-0.1332,-0.8962],"wp":3.752,"vr":[-0.0094,0.0117],"vr2":[0.3013,0.1791],"wr":0.019,"wr2":0.72,"e":0.6753},{"b":2,"n":[-0.8483,-0.5295],"vp":[1.5962,0.004],"vp2":[-0.1532,-0.9399],"wp":4.283,"vr":[-0.0005,0.0026],"vr2":[0.3126,0.206],"wr":-0.112,"wr2":1.108,"e":0.7393},{"b":2,"n":[-0.8476,-0.5307],"vp":[1.9007,-0.0242],"vp2":[-0.0591,-1.2011],"wp":-2.669,"vr":[-0.0011,-0.0043],"vr2":[0.2342,0.5877],"wr":-0.028,"wr2":1.617,"e":0.7481},{"b":2,"n":[-0.8654,-0.5011],"vp":[1.2995,-0.0066],"vp2":[-0.1164,-0.7638],"wp":-3.14,"vr":[-0.0007,0.0066],"vr2":[0.2631,0.0845],"wr":-0.049,"wr2":0.804,"e":0.6736},{"b":2,"n":[-0.8505,-0.526],"vp":[1.4192,-0.0191],"vp2":[-0.1187,-0.846],"wp":-1.681,"vr":[0.0029,-0.0258],"vr2":[0.2633,0.1776],"wr":-0.063,"wr2":1.315,"e":0.7146},{"b":2,"n":[-0.8396,-0.5432],"vp":[0.9789,-0.0348],"vp2":[-0.0623,-0.5747],"wp":-1.226,"vr":[0.0023,-0.035],"vr2":[0.2179,0.0398],"wr":-0.091,"wr2":0.506,"e":0.694},{"b":2,"n":[0.4579,-0.889],"vp":[0.0001,-0.0001],"vp2":[0.0001,-0.0003],"wp":-0.016,"vr":[0.1235,0.0065],"vr2":[-0.0882,0.0049],"wr":0.046,"wr2":0.069,"e":0.8882}];
+// b: omega_H group (1: 0-1, 2: 3, 3: +-12 rad/s), s: 1 sliding, n: robot->puck, vp/vp2: puck before/after, wp: puck yaw rate before, vr/vr2, wr/wr2: robot, e: measured e_n
+const HITS = [{"b":1,"s":0,"n":[-0.9992,0.0411],"vp":[1.8322,0.0264],"vp2":[-0.782,0.0223],"wp":1.994,"vr":[-0.0012,-0.0001],"vr2":[0.477,-0.0224],"wr":0.023,"wr2":-0.184,"e":0.6881},{"b":1,"s":0,"n":[-0.9963,0.086],"vp":[1.1747,0.0328],"vp2":[-0.5366,0.1191],"wp":-0.184,"vr":[-0.001,0.0027],"vr2":[0.3035,-0.0134],"wr":0.049,"wr2":-0.017,"e":0.7258},{"b":1,"s":0,"n":[-0.9999,-0.0156],"vp":[1.2187,0.0267],"vp2":[-0.5464,-0.006],"wp":1.559,"vr":[0.0018,-0.0008],"vr2":[0.3167,-0.004],"wr":-0.005,"wr2":-0.125,"e":0.709},{"b":1,"s":0,"n":[-0.9999,-0.0111],"vp":[1.8973,0.0212],"vp2":[-0.7898,0.0377],"wp":-3.268,"vr":[0.0007,0.0002],"vr2":[0.4836,-0.0091],"wr":-0.045,"wr2":0.156,"e":0.671},{"b":1,"s":0,"n":[-0.9998,-0.0196],"vp":[2.0624,0.0409],"vp2":[-0.8454,-0.0551],"wp":5.204,"vr":[-0.0007,-0.0012],"vr2":[0.521,0.0124],"wr":-0.023,"wr2":0.07,"e":0.6627},{"b":1,"s":0,"n":[-0.9999,-0.0119],"vp":[1.6547,0.0237],"vp2":[-0.7078,-0.0775],"wp":2.597,"vr":[0.0031,-0.0],"vr2":[0.428,0.0185],"wr":0.021,"wr2":0.212,"e":0.6883},{"b":1,"s":0,"n":[-0.9989,-0.0467],"vp":[1.6523,0.0066],"vp2":[-0.6896,-0.1258],"wp":7.588,"vr":[0.0024,0.002],"vr2":[0.4053,0.0198],"wr":-0.015,"wr2":-0.278,"e":0.6676},{"b":1,"s":0,"n":[-1.0,-0.0093],"vp":[0.8816,0.0257],"vp2":[-0.3951,-0.0227],"wp":3.691,"vr":[0.0002,0.0007],"vr2":[0.2253,0.0023],"wr":0.041,"wr2":-0.303,"e":0.704},{"b":1,"s":0,"n":[-1.0,-0.003],"vp":[1.3292,0.0339],"vp2":[-0.609,0.054],"wp":-4.622,"vr":[-0.0013,0.0012],"vr2":[0.3416,-0.0108],"wr":0.028,"wr2":0.158,"e":0.7142},{"b":1,"s":0,"n":[-0.9985,0.0549],"vp":[1.0755,0.0437],"vp2":[-0.4723,0.1271],"wp":-7.109,"vr":[0.0016,-0.0001],"vr2":[0.2793,-0.0174],"wr":-0.043,"wr2":0.377,"e":0.7089},{"b":1,"s":0,"n":[-1.0,0.0086],"vp":[1.6863,0.0188],"vp2":[-0.7264,0.0551],"wp":-6.264,"vr":[-0.0023,-0.0],"vr2":[0.4196,0.0038],"wr":-0.044,"wr2":0.524,"e":0.679},{"b":1,"s":0,"n":[-0.9987,-0.0502],"vp":[1.9474,0.0216],"vp2":[-0.8053,-0.0759],"wp":1.252,"vr":[0.0026,0.0],"vr2":[0.4729,0.0164],"wr":-0.038,"wr2":0.095,"e":0.6592},{"b":1,"s":0,"n":[-0.9987,-0.0507],"vp":[1.614,0.0212],"vp2":[-0.7037,-0.0315],"wp":-1.28,"vr":[0.0009,0.0007],"vr2":[0.413,0.0032],"wr":-0.047,"wr2":0.056,"e":0.6928},{"b":1,"s":0,"n":[-0.9901,-0.1402],"vp":[1.5268,0.0341],"vp2":[-0.6872,-0.3517],"wp":8.138,"vr":[0.0033,-0.0005],"vr2":[0.4,0.0617],"wr":-0.013,"wr2":0.222,"e":0.7497},{"b":1,"s":0,"n":[-0.9782,-0.2077],"vp":[1.6895,0.0111],"vp2":[-0.7492,-0.32],"wp":-1.853,"vr":[0.0012,-0.001],"vr2":[0.4337,0.0772],"wr":-0.05,"wr2":0.925,"e":0.7495},{"b":1,"s":0,"n":[-0.9779,-0.2092],"vp":[1.7821,0.0182],"vp2":[-0.7773,-0.559],"wp":6.458,"vr":[0.0037,-0.0025],"vr2":[0.4431,0.109],"wr":0.004,"wr2":0.673,"e":0.7647},{"b":1,"s":0,"n":[-0.9895,-0.1446],"vp":[1.6065,0.0435],"vp2":[-0.7091,-0.3316],"wp":9.001,"vr":[0.0,0.0009],"vr2":[0.4016,0.0724],"wr":0.011,"wr2":0.026,"e":0.7254},{"b":1,"s":0,"n":[-0.9994,-0.0345],"vp":[0.7731,0.0262],"vp2":[-0.3388,0.0308],"wp":-6.814,"vr":[0.0002,0.0042],"vr2":[0.1966,0.0037],"wr":-0.026,"wr2":0.243,"e":0.6908},{"b":1,"s":0,"n":[-0.9782,-0.2078],"vp":[2.0141,0.0339],"vp2":[-0.8839,-0.4147],"wp":-11.589,"vr":[0.0004,0.0024],"vr2":[0.5044,0.1102],"wr":0.003,"wr2":1.567,"e":0.7424},{"b":1,"s":1,"n":[-0.8926,0.4508],"vp":[1.5627,0.0175],"vp2":[-0.4301,0.7594],"wp":0.001,"vr":[0.0029,-0.0011],"vr2":[0.3546,-0.142],"wr":-0.002,"wr2":-0.725,"e":0.7997},{"b":1,"s":1,"n":[-0.8913,0.4534],"vp":[1.4649,0.0382],"vp2":[-0.4255,0.7429],"wp":8.422,"vr":[0.0006,-0.0042],"vr2":[0.3248,-0.1476],"wr":-0.072,"wr2":-0.803,"e":0.834},{"b":1,"s":1,"n":[-0.9085,0.4179],"vp":[1.3729,0.018],"vp2":[-0.3785,0.7121],"wp":4.919,"vr":[0.0025,-0.0014],"vr2":[0.2986,-0.1361],"wr":0.005,"wr2":-0.386,"e":0.7839},{"b":1,"s":1,"n":[-0.8334,0.5527],"vp":[0.7891,0.0312],"vp2":[-0.0652,0.5059],"wp":-0.929,"vr":[0.0009,0.001],"vr2":[0.1451,-0.0926],"wr":0.0,"wr2":-0.319,"e":0.7905},{"b":1,"s":1,"n":[-0.869,0.4948],"vp":[1.2216,0.0157],"vp2":[-0.2664,0.6894],"wp":-3.83,"vr":[0.0008,-0.002],"vr2":[0.253,-0.127],"wr":-0.005,"wr2":-0.712,"e":0.813},{"b":1,"s":1,"n":[-0.8419,0.5397],"vp":[0.6385,0.0306],"vp2":[-0.0957,0.4098],"wp":1.286,"vr":[-0.0023,-0.0022],"vr2":[0.132,-0.0715],"wr":-0.002,"wr2":-0.257,"e":0.865},{"b":1,"s":1,"n":[-0.8638,-0.5039],"vp":[0.825,0.0492],"vp2":[-0.1139,-0.4909],"wp":-7.441,"vr":[0.0015,-0.001],"vr2":[0.1659,0.0846],"wr":0.02,"wr2":0.304,"e":0.7219},{"b":1,"s":1,"n":[-0.8199,-0.5725],"vp":[1.3027,0.0065],"vp2":[-0.0067,-0.8882],"wp":2.757,"vr":[0.0016,-0.0016],"vr2":[0.2226,0.1695],"wr":-0.014,"wr2":0.663,"e":0.7406},{"b":1,"s":1,"n":[-0.884,-0.4674],"vp":[1.4284,0.0152],"vp2":[-0.2995,-0.8057],"wp":2.726,"vr":[-0.0021,0.0002],"vr2":[0.2887,0.1543],"wr":0.001,"wr2":0.454,"e":0.7618},{"b":1,"s":0,"n":[-0.907,-0.4211],"vp":[1.1967,0.0388],"vp2":[-0.3535,-0.5948],"wp":6.928,"vr":[-0.0015,0.0001],"vr2":[0.2545,0.1316],"wr":-0.042,"wr2":0.622,"e":0.7773},{"b":1,"s":1,"n":[-0.8303,0.5574],"vp":[1.6833,0.0156],"vp2":[-0.0789,1.0761],"wp":3.23,"vr":[0.0008,-0.0024],"vr2":[0.2941,-0.1907],"wr":-0.008,"wr2":-0.523,"e":0.7324},{"b":1,"s":0,"n":[-0.9955,0.0947],"vp":[0.9441,0.0289],"vp2":[-0.42,0.054],"wp":5.166,"vr":[-0.0028,0.0051],"vr2":[0.2658,0.0304],"wr":0.366,"wr2":0.159,"e":0.7284},{"b":1,"s":0,"n":[-0.9995,0.0328],"vp":[1.1802,0.0157],"vp2":[-0.6022,0.0141],"wp":1.314,"vr":[0.0035,-0.0012],"vr2":[0.3076,0.0017],"wr":0.299,"wr2":0.373,"e":0.7738},{"b":1,"s":1,"n":[-0.9978,0.0657],"vp":[1.1058,0.0369],"vp2":[-0.6113,-0.0288],"wp":11.343,"vr":[0.003,0.0015],"vr2":[0.2908,0.0053],"wr":0.334,"wr2":-0.385,"e":0.8177},{"b":1,"s":0,"n":[-1.0,-0.0043],"vp":[1.2304,-0.0023],"vp2":[-0.5597,0.0394],"wp":-5.9,"vr":[-0.0019,0.0016],"vr2":[0.314,0.0093],"wr":0.255,"wr2":0.353,"e":0.7089},{"b":1,"s":0,"n":[-1.0,0.0088],"vp":[1.2501,0.0048],"vp2":[-0.6545,0.1497],"wp":-6.721,"vr":[0.0073,-0.0031],"vr2":[0.3298,-0.0086],"wr":0.28,"wr2":0.519,"e":0.7932},{"b":1,"s":0,"n":[-0.9996,0.0288],"vp":[1.1269,0.028],"vp2":[-0.5379,0.1174],"wp":-5.839,"vr":[-0.0075,-0.0012],"vr2":[0.2932,-0.0189],"wr":0.352,"wr2":0.56,"e":0.7366},{"b":1,"s":0,"n":[-0.9999,0.0163],"vp":[1.237,0.0139],"vp2":[-0.554,0.021],"wp":0.036,"vr":[0.0001,-0.0013],"vr2":[0.3431,0.038],"wr":0.31,"wr2":0.187,"e":0.7252},{"b":1,"s":0,"n":[-0.9992,0.0387],"vp":[1.2158,-0.0045],"vp2":[-0.5518,-0.0849],"wp":10.166,"vr":[0.0065,0.007],"vr2":[0.3257,0.0457],"wr":0.525,"wr2":0.317,"e":0.7212},{"b":1,"s":0,"n":[-0.9984,0.0569],"vp":[1.5923,0.0196],"vp2":[-0.8024,-0.0132],"wp":6.457,"vr":[-0.0015,0.0028],"vr2":[0.4205,0.0092],"wr":0.205,"wr2":0.025,"e":0.7669},{"b":1,"s":0,"n":[-0.9903,-0.139],"vp":[1.4613,0.0139],"vp2":[-0.6662,-0.3297],"wp":6.305,"vr":[0.0004,-0.0027],"vr2":[0.3727,0.0652],"wr":0.36,"wr2":-0.101,"e":0.7478},{"b":1,"s":0,"n":[-0.9793,-0.2022],"vp":[1.58,0.0109],"vp2":[-0.7157,-0.2873],"wp":1.328,"vr":[-0.003,0.001],"vr2":[0.3853,0.0431],"wr":0.336,"wr2":0.9,"e":0.7377},{"b":1,"s":0,"n":[-0.983,-0.1837],"vp":[1.4226,0.0173],"vp2":[-0.6447,-0.2561],"wp":-0.822,"vr":[0.0067,0.0046],"vr2":[0.3749,0.076],"wr":0.366,"wr2":0.37,"e":0.7626},{"b":1,"s":0,"n":[-0.9835,-0.1811],"vp":[1.4739,0.015],"vp2":[-0.5681,-0.327],"wp":9.75,"vr":[0.0059,0.0031],"vr2":[0.3647,0.0632],"wr":0.211,"wr2":0.482,"e":0.6834},{"b":1,"s":1,"n":[-0.8847,0.4661],"vp":[1.6207,0.0307],"vp2":[-0.2986,0.9024],"wp":1.456,"vr":[-0.0006,-0.0002],"vr2":[0.3135,-0.1673],"wr":0.26,"wr2":-0.612,"e":0.7325},{"b":1,"s":1,"n":[-0.9131,0.4077],"vp":[0.9765,0.0336],"vp2":[-0.2845,0.4591],"wp":3.779,"vr":[0.0007,-0.0042],"vr2":[0.2185,-0.086],"wr":0.134,"wr2":-0.21,"e":0.7784},{"b":1,"s":1,"n":[-0.9177,0.3972],"vp":[1.6996,0.0313],"vp2":[-0.4696,0.7775],"wp":2.82,"vr":[0.0001,-0.0031],"vr2":[0.3649,-0.1449],"wr":0.357,"wr2":-0.438,"e":0.7323},{"b":1,"s":1,"n":[-0.9189,0.3945],"vp":[1.6688,0.0183],"vp2":[-0.4764,0.7252],"wp":5.524,"vr":[0.0031,-0.0007],"vr2":[0.3676,-0.1289],"wr":0.254,"wr2":-0.947,"e":0.7304},{"b":1,"s":1,"n":[-0.9038,0.428],"vp":[1.8808,0.0219],"vp2":[-0.4231,0.9883],"wp":4.634,"vr":[0.0014,0.0014],"vr2":[0.387,-0.194],"wr":0.35,"wr2":-0.682,"e":0.7328},{"b":1,"s":1,"n":[-0.9044,0.4266],"vp":[1.7129,0.0582],"vp2":[-0.429,0.8188],"wp":11.787,"vr":[0.0013,0.0026],"vr2":[0.3785,-0.1411],"wr":0.272,"wr2":-0.976,"e":0.7477},{"b":1,"s":0,"n":[-0.8892,0.4576],"vp":[1.6208,0.0189],"vp2":[-0.3674,0.875],"wp":-6.608,"vr":[0.0015,-0.0002],"vr2":[0.3467,-0.157],"wr":0.297,"wr2":-0.845,"e":0.7736},{"b":1,"s":1,"n":[-0.8948,0.4465],"vp":[1.6672,0.0345],"vp2":[-0.4574,0.6848],"wp":4.899,"vr":[0.0026,-0.0003],"vr2":[0.3696,-0.1353],"wr":0.341,"wr2":-1.396,"e":0.7505},{"b":1,"s":1,"n":[-0.876,0.4823],"vp":[1.8489,0.0219],"vp2":[-0.3728,0.9965],"wp":-1.754,"vr":[0.0038,-0.0057],"vr2":[0.3847,-0.1799],"wr":0.332,"wr2":-0.208,"e":0.7679},{"b":1,"s":0,"n":[-0.8856,-0.4645],"vp":[1.5061,0.0237],"vp2":[-0.3361,-0.7383],"wp":2.489,"vr":[-0.0006,-0.0046],"vr2":[0.3152,0.1586],"wr":0.339,"wr2":0.878,"e":0.7372},{"b":1,"s":0,"n":[-0.9984,-0.0559],"vp":[1.4713,0.0997],"vp2":[-0.6773,-0.043],"wp":0.157,"vr":[0.0091,0.0038],"vr2":[0.3781,0.004],"wr":0.218,"wr2":-0.349,"e":0.721},{"b":1,"s":0,"n":[-0.9929,0.1186],"vp":[1.8223,0.0215],"vp2":[-0.7897,0.2421],"wp":1.853,"vr":[0.0023,0.0008],"vr2":[0.4599,-0.0409],"wr":0.327,"wr2":-0.489,"e":0.7061},{"b":1,"s":0,"n":[-0.9995,0.0301],"vp":[2.251,0.0106],"vp2":[-1.0224,0.1414],"wp":-3.242,"vr":[0.0006,0.0022],"vr2":[0.5796,-0.0099],"wr":0.162,"wr2":0.075,"e":0.714},{"b":1,"s":0,"n":[-0.9978,0.0658],"vp":[2.2415,0.0093],"vp2":[-1.0012,0.0871],"wp":-2.33,"vr":[0.0013,-0.0029],"vr2":[0.5655,0.0028],"wr":0.311,"wr2":0.671,"e":0.7021},{"b":1,"s":0,"n":[-0.9992,0.0392],"vp":[2.5535,0.0033],"vp2":[-0.9824,0.0748],"wp":-2.977,"vr":[-0.0006,0.0036],"vr2":[0.6055,-0.0188],"wr":0.325,"wr2":0.414,"e":0.6231},{"b":1,"s":0,"n":[-1.0,0.0028],"vp":[2.0005,0.0005],"vp2":[-0.9398,0.1131],"wp":-5.213,"vr":[-0.001,-0.003],"vr2":[0.5591,-0.0269],"wr":0.263,"wr2":-0.019,"e":0.7491},{"b":1,"s":0,"n":[-0.913,-0.408],"vp":[1.6102,-0.001],"vp2":[-0.3987,-0.7874],"wp":4.38,"vr":[0.0056,-0.0023],"vr2":[0.3648,0.1598],"wr":0.285,"wr2":1.694,"e":0.7393},{"b":1,"s":0,"n":[-0.9287,-0.3708],"vp":[1.4328,0.0166],"vp2":[-0.4432,-0.5994],"wp":5.835,"vr":[0.0013,-0.0006],"vr2":[0.3144,0.1244],"wr":0.161,"wr2":0.422,"e":0.7276},{"b":1,"s":0,"n":[-0.9044,-0.4266],"vp":[1.643,-0.0011],"vp2":[-0.5239,-0.7235],"wp":1.628,"vr":[-0.001,-0.0044],"vr2":[0.3696,0.1425],"wr":0.192,"wr2":0.862,"e":0.7912},{"b":1,"s":1,"n":[-0.9274,0.374],"vp":[1.8917,0.0311],"vp2":[-0.5612,0.7145],"wp":5.739,"vr":[0.0027,-0.0015],"vr2":[0.4478,-0.1408],"wr":0.324,"wr2":-0.948,"e":0.7217},{"b":1,"s":1,"n":[-0.9425,0.3342],"vp":[1.955,0.0143],"vp2":[-0.5898,0.677],"wp":6.488,"vr":[0.0038,-0.0034],"vr2":[0.4486,-0.1315],"wr":0.298,"wr2":-1.011,"e":0.6813},{"b":1,"s":1,"n":[-0.9166,0.3998],"vp":[1.8657,0.0177],"vp2":[-0.4547,0.7983],"wp":-0.036,"vr":[0.0016,-0.0048],"vr2":[0.3986,-0.1437],"wr":0.313,"wr2":0.302,"e":0.6818},{"b":1,"s":0,"n":[-0.9996,0.0277],"vp":[2.0966,-0.0069],"vp2":[-0.8996,-0.035],"wp":0.499,"vr":[-0.0009,0.0045],"vr2":[0.5393,0.0257],"wr":0.26,"wr2":1.0,"e":0.6852},{"b":1,"s":0,"n":[-0.9997,-0.0264],"vp":[2.2393,-0.0146],"vp2":[-1.0135,-0.1221],"wp":1.923,"vr":[-0.0012,0.0006],"vr2":[0.5631,0.0495],"wr":0.158,"wr2":0.543,"e":0.7059},{"b":1,"s":0,"n":[-1.0,-0.0039],"vp":[2.1726,-0.0002],"vp2":[-1.0123,0.0306],"wp":3.481,"vr":[0.0009,-0.0035],"vr2":[0.5483,-0.0084],"wr":0.266,"wr2":0.225,"e":0.7185},{"b":1,"s":0,"n":[-0.9995,0.0312],"vp":[2.0128,0.0066],"vp2":[-0.8761,0.0954],"wp":2.421,"vr":[0.0028,0.0028],"vr2":[0.5212,-0.0277],"wr":0.311,"wr2":-0.579,"e":0.6971},{"b":1,"s":0,"n":[-0.999,0.0442],"vp":[2.2237,0.0109],"vp2":[-0.9964,0.0902],"wp":5.432,"vr":[0.0007,0.0005],"vr2":[0.5732,-0.0117],"wr":0.229,"wr2":-1.031,"e":0.7082},{"b":1,"s":0,"n":[-0.9704,-0.2417],"vp":[2.3192,0.0163],"vp2":[-0.8698,-0.5685],"wp":-2.731,"vr":[-0.0014,0.0006],"vr2":[0.5424,0.087],"wr":0.263,"wr2":1.916,"e":0.6777},{"b":1,"s":0,"n":[-0.9551,-0.2962],"vp":[2.3368,-0.0096],"vp2":[-0.7834,-0.7754],"wp":1.017,"vr":[0.0047,0.0029],"vr2":[0.5626,0.1726],"wr":0.337,"wr2":1.931,"e":0.7044},{"b":1,"s":0,"n":[-0.9528,-0.3037],"vp":[2.1108,-0.016],"vp2":[-0.8016,-0.7912],"wp":-0.53,"vr":[0.0007,-0.0018],"vr2":[0.5024,0.162],"wr":0.325,"wr2":0.994,"e":0.7636},{"b":1,"s":1,"n":[-0.8743,-0.4854],"vp":[2.2914,-0.0079],"vp2":[-0.408,-1.2176],"wp":-0.005,"vr":[0.0003,-0.0015],"vr2":[0.4609,0.2228],"wr":0.301,"wr2":0.774,"e":0.7294},{"b":1,"s":1,"n":[-0.8319,-0.5549],"vp":[1.6912,-0.0239],"vp2":[-0.2223,-0.8633],"wp":-4.644,"vr":[0.0034,-0.0013],"vr2":[0.319,0.1601],"wr":0.272,"wr2":1.337,"e":0.7317},{"b":1,"s":1,"n":[-0.8683,-0.496],"vp":[2.1411,-0.0095],"vp2":[-0.2354,-1.2448],"wp":-1.105,"vr":[0.0072,-0.0044],"vr2":[0.4145,0.2315],"wr":0.362,"wr2":1.559,"e":0.7007},{"b":1,"s":1,"n":[-0.8211,0.5708],"vp":[2.3306,0.0085],"vp2":[-0.3501,1.1563],"wp":-0.469,"vr":[0.0075,0.0005],"vr2":[0.4777,-0.1972],"wr":0.293,"wr2":-1.918,"e":0.7632},{"b":1,"s":1,"n":[-0.8679,0.4967],"vp":[2.5194,0.0087],"vp2":[-0.3945,1.3773],"wp":-4.609,"vr":[-0.0005,-0.0038],"vr2":[0.4807,-0.22],"wr":0.292,"wr2":-1.087,"e":0.7121},{"b":1,"s":1,"n":[-0.8901,0.4558],"vp":[2.2596,0.0072],"vp2":[-0.4816,1.2097],"wp":-0.812,"vr":[0.0015,-0.0017],"vr2":[0.4569,-0.2199],"wr":0.336,"wr2":-0.883,"e":0.7413},{"b":1,"s":0,"n":[-0.9989,0.0462],"vp":[2.2522,-0.0063],"vp2":[-1.0104,0.1814],"wp":0.038,"vr":[-0.0004,0.0016],"vr2":[0.5733,-0.0151],"wr":0.295,"wr2":-0.1,"e":0.707},{"b":1,"s":0,"n":[-0.9995,0.0326],"vp":[2.4508,-0.0151],"vp2":[-0.9598,0.1093],"wp":-3.205,"vr":[0.0059,0.0027],"vr2":[0.5914,-0.0024],"wr":0.2,"wr2":0.492,"e":0.6358},{"b":1,"s":0,"n":[-0.9953,0.0965],"vp":[2.0267,0.0137],"vp2":[-0.8908,0.2642],"wp":-1.775,"vr":[0.0053,0.004],"vr2":[0.5332,-0.0349],"wr":0.21,"wr2":0.344,"e":0.7192},{"b":1,"s":1,"n":[-0.8412,-0.5407],"vp":[2.0699,-0.0159],"vp2":[-0.3787,-1.153],"wp":2.753,"vr":[-0.002,-0.0024],"vr2":[0.4183,0.2027],"wr":0.282,"wr2":1.071,"e":0.8086},{"b":1,"s":1,"n":[-0.8766,0.4812],"vp":[2.2413,0.0106],"vp2":[-0.373,1.2281],"wp":3.334,"vr":[-0.0019,-0.0013],"vr2":[0.4596,-0.2077],"wr":0.184,"wr2":-1.408,"e":0.7246},{"b":1,"s":1,"n":[-0.8455,0.534],"vp":[1.8284,0.0373],"vp2":[-0.1146,1.1033],"wp":4.451,"vr":[-0.0042,-0.0008],"vr2":[0.3534,-0.1922],"wr":0.288,"wr2":-0.557,"e":0.7112},{"b":1,"s":1,"n":[-0.8827,0.4699],"vp":[2.0968,-0.0036],"vp2":[-0.3658,1.0722],"wp":-2.018,"vr":[0.0,0.0023],"vr2":[0.4191,-0.1891],"wr":0.249,"wr2":0.433,"e":0.6936},{"b":1,"s":1,"n":[-0.8865,0.4628],"vp":[2.0629,0.0221],"vp2":[-0.4074,0.9476],"wp":8.182,"vr":[-0.0015,-0.0121],"vr2":[0.4114,-0.1941],"wr":0.38,"wr2":0.201,"e":0.6913},{"b":1,"s":0,"n":[-0.9946,0.104],"vp":[2.0535,-0.001],"vp2":[-0.9744,0.3183],"wp":-3.531,"vr":[-0.0005,-0.0002],"vr2":[0.5224,-0.0487],"wr":0.247,"wr2":-0.685,"e":0.7474},{"b":1,"s":0,"n":[-0.9947,0.1025],"vp":[2.2381,-0.009],"vp2":[-0.9973,0.2568],"wp":-4.156,"vr":[0.0058,-0.0007],"vr2":[0.5434,-0.0301],"wr":0.373,"wr2":-0.739,"e":0.7031},{"b":1,"s":0,"n":[-0.998,0.0628],"vp":[1.9767,0.0252],"vp2":[-0.8833,0.003],"wp":3.533,"vr":[0.0011,-0.0003],"vr2":[0.5012,0.0107],"wr":1.055,"wr2":0.866,"e":0.7011},{"b":1,"s":0,"n":[-0.9961,-0.0878],"vp":[2.1791,0.0005],"vp2":[-0.9996,-0.0783],"wp":-6.613,"vr":[0.0021,0.0051],"vr2":[0.5797,0.0365],"wr":1.088,"wr2":0.883,"e":0.7303},{"b":1,"s":0,"n":[-0.9998,-0.0197],"vp":[1.9864,0.0171],"vp2":[-0.8619,-0.1499],"wp":7.039,"vr":[0.0063,0.004],"vr2":[0.5201,0.033],"wr":0.709,"wr2":0.664,"e":0.6997},{"b":1,"s":0,"n":[-1.0,-0.0077],"vp":[1.9069,0.0215],"vp2":[-0.8637,-0.1509],"wp":7.877,"vr":[0.0065,-0.0031],"vr2":[0.4949,0.0334],"wr":0.994,"wr2":0.611,"e":0.7156},{"b":1,"s":0,"n":[-0.9999,-0.0168],"vp":[1.9846,0.0243],"vp2":[-0.9308,-0.2342],"wp":11.424,"vr":[0.0092,-0.0054],"vr2":[0.5018,0.0333],"wr":1.255,"wr2":0.989,"e":0.7272},{"b":1,"s":0,"n":[-0.9982,-0.0592],"vp":[1.4679,-0.0061],"vp2":[-0.7354,-0.0269],"wp":-8.955,"vr":[0.0108,0.0036],"vr2":[0.3555,0.0367],"wr":1.009,"wr2":1.106,"e":0.7516},{"b":1,"s":0,"n":[-0.9933,-0.1154],"vp":[2.1373,-0.0145],"vp2":[-0.948,-0.1458],"wp":-5.604,"vr":[0.0044,0.0],"vr2":[0.5299,0.0405],"wr":0.936,"wr2":1.384,"e":0.7036},{"b":1,"s":0,"n":[-0.9898,-0.1427],"vp":[1.826,-0.0442],"vp2":[-0.7586,-0.2091],"wp":-9.771,"vr":[-0.0009,0.0002],"vr2":[0.4714,0.0854],"wr":0.927,"wr2":1.832,"e":0.699},{"b":1,"s":0,"n":[-0.9927,-0.121],"vp":[2.2673,-0.0182],"vp2":[-0.9637,-0.3527],"wp":-3.261,"vr":[-0.0021,-0.0023],"vr2":[0.5659,0.0612],"wr":0.961,"wr2":0.796,"e":0.6969},{"b":1,"s":0,"n":[-0.902,-0.4317],"vp":[2.1281,0.0159],"vp2":[-0.6099,-0.9783],"wp":2.503,"vr":[-0.0013,0.0053],"vr2":[0.4863,0.2023],"wr":1.108,"wr2":1.989,"e":0.7783},{"b":1,"s":1,"n":[-0.8856,-0.4645],"vp":[1.785,-0.0141],"vp2":[-0.3447,-0.7685],"wp":-4.183,"vr":[0.0001,-0.006],"vr2":[0.3651,0.1503],"wr":0.792,"wr2":2.355,"e":0.6693},{"b":1,"s":1,"n":[-0.8906,-0.4548],"vp":[1.9132,-0.0086],"vp2":[-0.3828,-1.0012],"wp":0.578,"vr":[0.0035,0.0061],"vr2":[0.4123,0.1842],"wr":1.007,"wr2":1.686,"e":0.7363},{"b":1,"s":1,"n":[-0.8719,-0.4897],"vp":[1.5792,-0.0169],"vp2":[-0.1701,-0.8818],"wp":-1.157,"vr":[0.0011,-0.0021],"vr2":[0.3274,0.1963],"wr":0.995,"wr2":1.528,"e":0.7026},{"b":1,"s":1,"n":[-0.8929,-0.4502],"vp":[1.6663,0.0081],"vp2":[-0.431,-0.734],"wp":-9.341,"vr":[-0.0029,-0.0067],"vr2":[0.3694,0.1586],"wr":0.901,"wr2":2.548,"e":0.7459},{"b":1,"s":0,"n":[-0.907,-0.4211],"vp":[2.0325,-0.0066],"vp2":[-0.414,-0.9933],"wp":3.316,"vr":[0.0039,0.0038],"vr2":[0.4371,0.1958],"wr":0.983,"wr2":2.124,"e":0.6933},{"b":1,"s":1,"n":[-0.8456,-0.5338],"vp":[2.0069,-0.024],"vp2":[-0.2769,-0.9905],"wp":4.587,"vr":[0.0035,-0.0017],"vr2":[0.3998,0.1857],"wr":0.977,"wr2":2.437,"e":0.7134},{"b":1,"s":1,"n":[-0.828,-0.5607],"vp":[1.9713,-0.0207],"vp2":[-0.1652,-1.1453],"wp":-3.236,"vr":[0.0006,0.0013],"vr2":[0.38,0.2287],"wr":0.982,"wr2":1.948,"e":0.7546},{"b":1,"s":1,"n":[-0.823,0.5681],"vp":[2.1722,0.0314],"vp2":[-0.0238,1.2308],"wp":2.561,"vr":[-0.0041,-0.0022],"vr2":[0.3933,-0.2284],"wr":1.085,"wr2":0.134,"e":0.6616},{"b":1,"s":1,"n":[-0.8553,0.5182],"vp":[1.6474,0.0167],"vp2":[-0.1885,0.9395],"wp":1.953,"vr":[-0.0066,0.0002],"vr2":[0.3247,-0.1756],"wr":0.954,"wr2":-0.159,"e":0.7231},{"b":1,"s":1,"n":[-0.8767,0.4811],"vp":[1.9562,0.0366],"vp2":[-0.2819,1.0357],"wp":-7.85,"vr":[-0.0131,0.0004],"vr2":[0.4099,-0.224],"wr":0.756,"wr2":-0.517,"e":0.7095},{"b":1,"s":1,"n":[-0.8946,0.4468],"vp":[2.2922,0.0047],"vp2":[-0.4948,1.0874],"wp":-2.019,"vr":[-0.0067,-0.0025],"vr2":[0.4921,-0.1877],"wr":0.968,"wr2":-0.381,"e":0.7074},{"b":1,"s":0,"n":[-0.9169,0.399],"vp":[2.2702,-0.018],"vp2":[-0.6148,1.0542],"wp":-5.688,"vr":[0.003,0.0058],"vr2":[0.5097,-0.1984],"wr":1.094,"wr2":-1.054,"e":0.733},{"b":1,"s":1,"n":[-0.8794,0.4761],"vp":[2.6482,-0.0101],"vp2":[-0.537,1.128],"wp":-2.727,"vr":[0.0003,-0.0062],"vr2":[0.559,-0.2221],"wr":1.108,"wr2":-0.182,"e":0.6894},{"b":1,"s":1,"n":[-0.8901,0.4557],"vp":[2.3276,0.0182],"vp2":[-0.5404,1.102],"wp":7.588,"vr":[0.0013,-0.0049],"vr2":[0.4996,-0.2064],"wr":1.093,"wr2":-0.355,"e":0.7387},{"b":1,"s":1,"n":[-0.7686,0.6397],"vp":[1.5679,0.0282],"vp2":[0.0491,0.9395],"wp":0.572,"vr":[0.0086,-0.0045],"vr2":[0.2566,-0.1669],"wr":1.083,"wr2":0.591,"e":0.7365},{"b":1,"s":1,"n":[-0.8276,0.5614],"vp":[1.6031,0.0347],"vp2":[-0.0265,0.9689],"wp":-3.196,"vr":[0.0127,-0.0069],"vr2":[0.3062,-0.1725],"wr":1.45,"wr2":1.237,"e":0.7087},{"b":1,"s":0,"n":[-0.8039,0.5947],"vp":[0.8123,0.028],"vp2":[-0.0182,0.4996],"wp":-10.262,"vr":[0.0014,0.0063],"vr2":[0.1395,-0.0992],"wr":1.037,"wr2":0.313,"e":0.7558},{"b":1,"s":1,"n":[-0.8597,0.5108],"vp":[1.4952,0.0133],"vp2":[-0.3009,0.8314],"wp":0.464,"vr":[-0.0014,-0.0025],"vr2":[0.3049,-0.1637],"wr":0.796,"wr2":0.179,"e":0.8049},{"b":1,"s":1,"n":[-0.8553,0.5182],"vp":[1.4487,0.018],"vp2":[-0.1522,0.8444],"wp":2.539,"vr":[0.0011,-0.001],"vr2":[0.2869,-0.1496],"wr":1.021,"wr2":0.291,"e":0.7252},{"b":1,"s":1,"n":[-0.8699,0.4932],"vp":[1.7213,0.0219],"vp2":[-0.3431,0.9267],"wp":4.293,"vr":[0.0002,0.0051],"vr2":[0.3716,-0.165],"wr":1.01,"wr2":-0.063,"e":0.7791},{"b":2,"s":0,"n":[-0.9946,-0.1041],"vp":[2.5555,-0.0071],"vp2":[-1.1076,-0.3047],"wp":0.192,"vr":[-0.0048,-0.0142],"vr2":[0.6706,0.0611],"wr":3.484,"wr2":2.079,"e":0.7093},{"b":2,"s":0,"n":[-0.9842,-0.1771],"vp":[2.291,0.012],"vp2":[-0.8495,-0.4326],"wp":-8.203,"vr":[0.0038,-0.0065],"vr2":[0.5841,0.1436],"wr":3.092,"wr2":4.291,"e":0.6711},{"b":2,"s":0,"n":[-0.9961,-0.0881],"vp":[2.1182,0.0238],"vp2":[-0.9391,-0.1683],"wp":-12.119,"vr":[0.0022,-0.004],"vr2":[0.5304,0.044],"wr":3.011,"wr2":2.835,"e":0.7025},{"b":2,"s":0,"n":[-0.9981,-0.0617],"vp":[2.2707,-0.0066],"vp2":[-0.9362,-0.2019],"wp":-8.436,"vr":[-0.0019,-0.0055],"vr2":[0.5963,0.0637],"wr":3.075,"wr2":4.338,"e":0.6816},{"b":2,"s":0,"n":[-0.9989,-0.0462],"vp":[1.9858,0.0063],"vp2":[-0.9269,-0.2753],"wp":6.393,"vr":[0.0063,-0.0074],"vr2":[0.548,0.0607],"wr":2.891,"wr2":1.677,"e":0.7527},{"b":2,"s":0,"n":[-0.9967,-0.0807],"vp":[2.1538,0.0184],"vp2":[-0.9088,-0.3939],"wp":9.106,"vr":[0.0046,-0.0002],"vr2":[0.5327,0.0766],"wr":3.128,"wr2":2.767,"e":0.688},{"b":2,"s":0,"n":[-0.996,-0.0896],"vp":[1.6315,0.0229],"vp2":[-0.6982,-0.3056],"wp":8.495,"vr":[-0.0012,-0.0009],"vr2":[0.4066,0.0368],"wr":3.006,"wr2":2.404,"e":0.6946},{"b":2,"s":0,"n":[-0.9945,-0.1046],"vp":[1.3602,-0.0017],"vp2":[-0.6616,-0.1853],"wp":1.038,"vr":[0.0024,0.0025],"vr2":[0.3708,0.0312],"wr":3.064,"wr2":2.058,"e":0.7773},{"b":2,"s":0,"n":[-0.9973,-0.0735],"vp":[1.6105,-0.0124],"vp2":[-0.6965,-0.227],"wp":10.066,"vr":[-0.0008,-0.0002],"vr2":[0.41,0.0432],"wr":2.975,"wr2":2.126,"e":0.6994},{"b":2,"s":0,"n":[-0.998,-0.0638],"vp":[1.8478,-0.0055],"vp2":[-0.8187,-0.2068],"wp":7.459,"vr":[0.0,0.0049],"vr2":[0.5088,0.0693],"wr":3.002,"wr2":1.518,"e":0.7283},{"b":2,"s":1,"n":[-0.9086,0.4177],"vp":[2.0087,0.0161],"vp2":[-0.5297,0.7983],"wp":0.227,"vr":[-0.005,-0.0066],"vr2":[0.4444,-0.1415],"wr":3.027,"wr2":1.539,"e":0.7019},{"b":2,"s":0,"n":[-0.9376,0.3477],"vp":[1.9202,0.0059],"vp2":[-0.6284,0.6528],"wp":-3.126,"vr":[-0.0063,-0.0014],"vr2":[0.4422,-0.1095],"wr":2.708,"wr2":1.716,"e":0.7034},{"b":2,"s":1,"n":[-0.9316,0.3635],"vp":[1.0987,0.0096],"vp2":[-0.3936,0.4616],"wp":1.435,"vr":[0.0062,-0.0039],"vr2":[0.2646,-0.068],"wr":3.004,"wr2":2.234,"e":0.7954},{"b":2,"s":1,"n":[-0.9501,0.3118],"vp":[2.4588,0.0011],"vp2":[-0.7846,0.8997],"wp":1.265,"vr":[-0.0047,-0.0026],"vr2":[0.5703,-0.1775],"wr":2.832,"wr2":1.495,"e":0.6938},{"b":2,"s":1,"n":[-0.8354,0.5496],"vp":[2.3035,0.0003],"vp2":[-0.2456,1.1879],"wp":3.925,"vr":[0.0001,-0.013],"vr2":[0.4646,-0.224],"wr":3.022,"wr2":1.343,"e":0.7143},{"b":2,"s":1,"n":[-0.8243,0.5662],"vp":[2.4805,0.005],"vp2":[-0.1338,1.4358],"wp":-3.198,"vr":[0.0002,0.006],"vr2":[0.4681,-0.2613],"wr":2.949,"wr2":2.807,"e":0.7125},{"b":2,"s":0,"n":[-0.9249,-0.3803],"vp":[2.4149,-0.0194],"vp2":[-0.5961,-1.2],"wp":5.332,"vr":[0.0328,-0.0666],"vr2":[0.5138,0.2026],"wr":2.724,"wr2":3.594,"e":0.7023},{"b":2,"s":1,"n":[-0.8431,-0.5377],"vp":[2.5289,-0.0079],"vp2":[-0.332,-1.2168],"wp":-2.38,"vr":[0.0017,0.003],"vr2":[0.4961,0.2821],"wr":2.85,"wr2":4.84,"e":0.7079},{"b":2,"s":1,"n":[-0.9043,-0.4268],"vp":[2.3804,0.0097],"vp2":[-0.5231,-1.0673],"wp":-11.949,"vr":[-0.005,-0.0102],"vr2":[0.4702,0.2363],"wr":3.07,"wr2":4.414,"e":0.6717},{"b":2,"s":1,"n":[-0.8742,-0.4856],"vp":[2.2537,0.0126],"vp2":[-0.4116,-1.1723],"wp":-14.857,"vr":[0.0041,-0.0019],"vr2":[0.4488,0.2223],"wr":2.987,"wr2":2.936,"e":0.7243},{"b":2,"s":0,"n":[-0.8879,-0.4599],"vp":[1.9016,-0.0114],"vp2":[-0.3401,-1.0483],"wp":5.975,"vr":[0.0009,0.0004],"vr2":[0.3749,0.2168],"wr":2.956,"wr2":3.968,"e":0.7232},{"b":2,"s":1,"n":[-0.8694,-0.4941],"vp":[2.1741,-0.0206],"vp2":[-0.3355,-1.1486],"wp":-2.061,"vr":[0.0011,0.0073],"vr2":[0.4464,0.2319],"wr":2.985,"wr2":4.017,"e":0.7262},{"b":2,"s":0,"n":[-0.8749,-0.4844],"vp":[1.1513,-0.0055],"vp2":[-0.1956,-0.6113],"wp":0.855,"vr":[0.0033,-0.0061],"vr2":[0.2423,0.1017],"wr":2.944,"wr2":3.629,"e":0.7251},{"b":3,"s":1,"n":[-0.9832,0.1826],"vp":[1.0549,0.0271],"vp2":[-0.4889,0.2241],"wp":-0.99,"vr":[0.0137,0.0169],"vr2":[0.2665,-0.0033],"wr":12.106,"wr2":10.692,"e":0.7675},{"b":3,"s":1,"n":[-0.9868,0.1619],"vp":[1.1185,0.0338],"vp2":[-0.5096,0.074],"wp":8.376,"vr":[0.0286,-0.0032],"vr2":[0.3096,-0.024],"wr":11.929,"wr2":11.268,"e":0.7707},{"b":3,"s":1,"n":[-0.9822,0.1879],"vp":[0.7564,0.028],"vp2":[-0.3056,0.1724],"wp":0.446,"vr":[-0.0043,-0.0189],"vr2":[0.2138,-0.0774],"wr":12.273,"wr2":11.503,"e":0.7546},{"b":3,"s":1,"n":[-0.9997,0.0236],"vp":[2.0032,0.0035],"vp2":[-0.849,0.0516],"wp":3.352,"vr":[0.0053,-0.0133],"vr2":[0.5433,0.0177],"wr":11.944,"wr2":10.87,"e":0.6974},{"b":3,"s":0,"n":[-0.9993,0.0383],"vp":[2.3473,0.0111],"vp2":[-0.9914,-0.0076],"wp":-1.086,"vr":[0.0244,-0.0065],"vr2":[0.6192,0.0276],"wr":12.036,"wr2":11.03,"e":0.693},{"b":3,"s":1,"n":[-0.9929,0.1186],"vp":[1.2557,0.0131],"vp2":[-0.5643,-0.0145],"wp":0.728,"vr":[0.0199,-0.0227],"vr2":[0.3577,0.0195],"wr":12.057,"wr2":10.425,"e":0.7454},{"b":3,"s":1,"n":[-0.9819,0.1893],"vp":[0.6259,0.0243],"vp2":[-0.215,0.1483],"wp":0.505,"vr":[0.0072,-0.0191],"vr2":[0.166,-0.0377],"wr":12.135,"wr2":11.71,"e":0.6831},{"b":3,"s":1,"n":[-0.9947,0.1028],"vp":[1.7183,0.017],"vp2":[-0.778,0.0688],"wp":-1.833,"vr":[0.0135,-0.0086],"vr2":[0.4713,0.0369],"wr":11.835,"wr2":10.881,"e":0.7358},{"b":3,"s":1,"n":[-0.9993,0.0371],"vp":[1.7445,-0.0001],"vp2":[-0.8595,0.0485],"wp":4.985,"vr":[-0.025,-0.0077],"vr2":[0.4442,0.0196],"wr":12.036,"wr2":10.643,"e":0.7375},{"b":3,"s":1,"n":[-0.9771,0.2129],"vp":[0.6426,0.0255],"vp2":[-0.2334,0.1262],"wp":1.168,"vr":[-0.0048,-0.0238],"vr2":[0.1859,-0.059],"wr":11.986,"wr2":11.67,"e":0.722},{"b":3,"s":1,"n":[-0.9865,0.1639],"vp":[1.2734,0.0435],"vp2":[-0.5613,0.1354],"wp":11.702,"vr":[0.0302,-0.0055],"vr2":[0.3354,-0.0124],"wr":12.079,"wr2":10.817,"e":0.7459},{"b":3,"s":1,"n":[-0.9995,0.0316],"vp":[1.4864,0.0036],"vp2":[-0.7266,0.0119],"wp":12.077,"vr":[-0.0205,0.0102],"vr2":[0.3799,0.0358],"wr":11.92,"wr2":10.718,"e":0.7336},{"b":3,"s":1,"n":[-0.9983,0.0576],"vp":[1.6782,0.0095],"vp2":[-0.7638,0.0704],"wp":-5.491,"vr":[0.0294,-0.0137],"vr2":[0.4371,0.0138],"wr":12.078,"wr2":10.642,"e":0.7309},{"b":3,"s":1,"n":[-0.9888,0.149],"vp":[1.2789,0.0103],"vp2":[-0.625,0.2104],"wp":-6.828,"vr":[0.0252,0.0156],"vr2":[0.3528,0.0418],"wr":12.019,"wr2":10.346,"e":0.7996},{"b":3,"s":1,"n":[-0.9835,-0.1807],"vp":[1.5837,0.0164],"vp2":[-0.5882,-0.5912],"wp":1.806,"vr":[0.0214,-0.0147],"vr2":[0.4056,0.1314],"wr":12.116,"wr2":10.638,"e":0.7185},{"b":3,"s":0,"n":[-0.9935,-0.1137],"vp":[1.7299,0.0225],"vp2":[-0.687,-0.429],"wp":-1.97,"vr":[0.0072,-0.0292],"vr2":[0.4318,0.1357],"wr":12.261,"wr2":10.98,"e":0.6846},{"b":3,"s":0,"n":[-0.9702,-0.2423],"vp":[2.5433,0.037],"vp2":[-0.9427,-0.8147],"wp":-2.229,"vr":[-0.0174,-0.0061],"vr2":[0.6017,0.1915],"wr":11.87,"wr2":9.505,"e":0.6983},{"b":3,"s":0,"n":[-0.979,-0.204],"vp":[2.1887,0.0335],"vp2":[-0.8809,-0.7092],"wp":1.972,"vr":[-0.0105,0.0267],"vr2":[0.5057,0.1266],"wr":12.001,"wr2":9.386,"e":0.7092},{"b":3,"s":0,"n":[-0.9229,-0.385],"vp":[1.6677,0.0183],"vp2":[-0.4912,-0.8835],"wp":-2.396,"vr":[0.0103,0.0214],"vr2":[0.3547,0.2297],"wr":11.927,"wr2":10.822,"e":0.7912},{"b":3,"s":1,"n":[-0.9244,-0.3813],"vp":[0.8328,0.0118],"vp2":[-0.2703,-0.4642],"wp":1.552,"vr":[0.0106,0.0213],"vr2":[0.1141,0.1312],"wr":11.957,"wr2":11.511,"e":0.7699},{"b":3,"s":0,"n":[-0.9191,-0.394],"vp":[2.1626,0.0317],"vp2":[-0.5538,-1.1129],"wp":-1.558,"vr":[-0.0146,0.0116],"vr2":[0.4624,0.2419],"wr":11.934,"wr2":10.846,"e":0.7306},{"b":3,"s":0,"n":[-0.9105,-0.4136],"vp":[2.302,0.0188],"vp2":[-0.4872,-1.1596],"wp":0.597,"vr":[-0.0047,-0.0146],"vr2":[0.5287,0.2145],"wr":12.113,"wr2":11.526,"e":0.7064},{"b":3,"s":0,"n":[-0.9494,-0.3141],"vp":[1.8203,0.0149],"vp2":[-0.7353,-0.6718],"wp":-12.604,"vr":[-0.0191,0.011],"vr2":[0.4169,0.2002],"wr":12.053,"wr2":10.877,"e":0.7827},{"b":3,"s":0,"n":[-0.9064,-0.4224],"vp":[1.9587,0.0534],"vp2":[-0.4253,-1.1253],"wp":7.876,"vr":[0.0052,0.0039],"vr2":[0.4205,0.1889],"wr":11.846,"wr2":10.231,"e":0.7378},{"b":3,"s":0,"n":[-0.9009,-0.4339],"vp":[2.074,0.024],"vp2":[-0.296,-1.0774],"wp":-2.743,"vr":[0.0197,-0.0231],"vr2":[0.4289,0.2806],"wr":11.941,"wr2":11.918,"e":0.6639},{"b":3,"s":0,"n":[-0.8726,-0.4885],"vp":[1.7157,0.0168],"vp2":[-0.2238,-1.0367],"wp":-1.004,"vr":[0.0161,0.0234],"vr2":[0.3255,0.2674],"wr":12.117,"wr2":11.212,"e":0.7544},{"b":3,"s":1,"n":[-0.9223,0.3865],"vp":[2.0801,0.0203],"vp2":[-0.3899,0.8536],"wp":-0.251,"vr":[-0.0159,-0.0098],"vr2":[0.4368,-0.1572],"wr":11.809,"wr2":9.992,"e":0.6001},{"b":3,"s":1,"n":[-0.8864,0.4629],"vp":[1.6045,0.0323],"vp2":[-0.3321,0.8538],"wp":-1.194,"vr":[0.0199,-0.0109],"vr2":[0.3941,-0.166],"wr":11.99,"wr2":10.626,"e":0.8058},{"b":3,"s":1,"n":[-0.8944,0.4473],"vp":[1.7695,0.0308],"vp2":[-0.3799,0.9355],"wp":-1.107,"vr":[-0.0034,0.0274],"vr2":[0.3519,-0.1516],"wr":11.971,"wr2":9.176,"e":0.7202},{"b":3,"s":1,"n":[-0.6975,0.7165],"vp":[2.2183,0.0267],"vp2":[0.6649,1.3643],"wp":2.337,"vr":[-0.017,-0.004],"vr2":[0.2804,-0.2818],"wr":12.095,"wr2":11.205,"e":0.5928},{"b":3,"s":1,"n":[-0.7266,0.6871],"vp":[1.9111,-0.0203],"vp2":[0.1003,1.2075],"wp":-0.605,"vr":[0.0231,-0.0175],"vr2":[0.3563,-0.1741],"wr":11.818,"wr2":10.058,"e":0.8264},{"b":3,"s":0,"n":[-0.7717,0.636],"vp":[-0.1065,-1.0839],"vp2":[-0.9219,-0.3521],"wp":2.103,"vr":[-0.0853,0.0867],"vr2":[0.1025,-0.0798],"wr":12.564,"wr2":12.019,"e":0.848},{"b":3,"s":1,"n":[-0.567,0.8237],"vp":[2.1224,0.0181],"vp2":[0.8661,1.3932],"wp":0.463,"vr":[0.027,0.0071],"vr2":[0.2652,-0.2095],"wr":11.972,"wr2":11.244,"e":0.8307},{"b":3,"s":1,"n":[0.9283,-0.3718],"vp":[-0.5001,0.5792],"vp2":[0.4742,0.3063],"wp":17.216,"vr":[-0.03,-0.0008],"vr2":[-0.1788,0.0185],"wr":11.973,"wr2":10.937,"e":0.7655},{"b":3,"s":1,"n":[-0.8527,0.5225],"vp":[2.0884,-0.0012],"vp2":[-0.1749,1.0602],"wp":-4.29,"vr":[-0.0201,-0.0033],"vr2":[0.371,-0.1859],"wr":12.057,"wr2":10.295,"e":0.6214},{"b":3,"s":1,"n":[-0.8673,0.4977],"vp":[2.2626,-0.002],"vp2":[-0.3844,1.1042],"wp":1.365,"vr":[0.0139,-0.0247],"vr2":[0.5447,-0.2248],"wr":12.039,"wr2":10.006,"e":0.7567},{"b":3,"s":1,"n":[-0.8473,0.5311],"vp":[1.3323,0.0231],"vp2":[-0.0355,0.7534],"wp":1.888,"vr":[-0.0025,-0.01],"vr2":[0.2621,-0.1373],"wr":11.839,"wr2":11.69,"e":0.6514},{"b":3,"s":1,"n":[-0.638,0.7701],"vp":[0.6987,0.0405],"vp2":[0.2622,0.4628],"wp":0.684,"vr":[-0.0158,-0.0142],"vr2":[0.1072,-0.0778],"wr":11.944,"wr2":11.943,"e":0.7675},{"b":3,"s":1,"n":[-0.7719,0.6358],"vp":[1.0873,0.0183],"vp2":[0.0787,0.686],"wp":-0.729,"vr":[-0.0105,-0.0168],"vr2":[0.2047,-0.1114],"wr":11.971,"wr2":11.48,"e":0.7325},{"b":3,"s":1,"n":[-0.7907,0.6122],"vp":[-0.0644,-0.593],"vp2":[-0.4879,-0.2899],"wp":1.809,"vr":[-0.0054,0.0294],"vr2":[0.0811,-0.1121],"wr":11.942,"wr2":10.863,"e":1.0201},{"b":3,"s":0,"n":[-0.9937,0.1116],"vp":[2.1043,0.0248],"vp2":[-0.8448,0.3871],"wp":1.323,"vr":[-0.0286,-0.0035],"vr2":[0.4974,-0.0594],"wr":-12.055,"wr2":-9.774,"e":0.6538},{"b":3,"s":1,"n":[-0.973,0.2308],"vp":[0.6892,0.0291],"vp2":[-0.2317,0.3138],"wp":0.454,"vr":[-0.0135,0.0162],"vr2":[0.1813,0.0131],"wr":-12.006,"wr2":-11.025,"e":0.6923},{"b":3,"s":1,"n":[-0.9978,0.0659],"vp":[0.8768,0.0144],"vp2":[-0.4016,0.1773],"wp":0.885,"vr":[0.0089,0.0397],"vr2":[0.2847,-0.0207],"wr":-11.922,"wr2":-10.918,"e":0.8044},{"b":3,"s":1,"n":[-0.9807,0.1956],"vp":[0.621,0.0203],"vp2":[-0.2462,0.1953],"wp":-0.236,"vr":[-0.0233,-0.0162],"vr2":[0.131,-0.0585],"wr":-12.062,"wr2":-11.032,"e":0.6716},{"b":3,"s":1,"n":[-0.9991,0.0416],"vp":[0.9488,0.0213],"vp2":[-0.4901,0.169],"wp":4.152,"vr":[0.0168,-0.023],"vr2":[0.2493,-0.0646],"wr":-12.283,"wr2":-11.419,"e":0.8054},{"b":3,"s":0,"n":[-1.0,0.0007],"vp":[1.7838,0.0146],"vp2":[-0.9469,0.2553],"wp":2.941,"vr":[0.0226,-0.0128],"vr2":[0.5136,-0.1186],"wr":-12.14,"wr2":-10.277,"e":0.8294},{"b":3,"s":1,"n":[-0.9978,-0.0661],"vp":[1.8307,-0.0066],"vp2":[-0.9021,0.1583],"wp":-11.347,"vr":[0.0262,-0.0006],"vr2":[0.5366,-0.0908],"wr":-11.994,"wr2":-10.554,"e":0.7883},{"b":3,"s":1,"n":[-0.9991,0.0435],"vp":[1.8283,0.0294],"vp2":[-0.8968,0.2495],"wp":-8.623,"vr":[0.0036,-0.0233],"vr2":[0.4675,-0.1052],"wr":-12.236,"wr2":-10.078,"e":0.7571},{"b":3,"s":1,"n":[-0.8262,0.5634],"vp":[0.3181,0.0439],"vp2":[0.0337,0.2697],"wp":2.131,"vr":[-0.0054,-0.0164],"vr2":[0.0169,-0.0833],"wr":-12.003,"wr2":-11.817,"e":0.7933},{"b":3,"s":1,"n":[-0.9996,0.0289],"vp":[1.5533,0.0158],"vp2":[-0.7495,0.2045],"wp":0.025,"vr":[0.0298,0.0176],"vr2":[0.4378,-0.0523],"wr":-12.091,"wr2":-10.678,"e":0.7842},{"b":3,"s":1,"n":[-0.9996,0.0286],"vp":[1.2271,0.0151],"vp2":[-0.56,0.2073],"wp":2.725,"vr":[0.0299,-0.0091],"vr2":[0.3276,-0.1122],"wr":-11.868,"wr2":-11.593,"e":0.7494},{"b":3,"s":1,"n":[-0.9961,0.0878],"vp":[1.1209,0.0086],"vp2":[-0.5121,0.1227],"wp":1.191,"vr":[-0.0268,-0.0122],"vr2":[0.2859,0.0003],"wr":-12.115,"wr2":-10.843,"e":0.7059},{"b":3,"s":1,"n":[-0.9981,0.0611],"vp":[1.2569,0.0093],"vp2":[-0.5802,0.134],"wp":-0.601,"vr":[-0.0298,0.0095],"vr2":[0.351,-0.0386],"wr":-11.892,"wr2":-10.839,"e":0.7319},{"b":3,"s":1,"n":[-0.9962,0.087],"vp":[1.1095,0.0101],"vp2":[-0.5289,0.1557],"wp":1.304,"vr":[-0.0288,-0.0145],"vr2":[0.3044,-0.0382],"wr":-11.919,"wr2":-10.598,"e":0.7484},{"b":3,"s":1,"n":[-0.9412,-0.338],"vp":[1.6005,-0.0027],"vp2":[-0.5134,-0.5576],"wp":-1.683,"vr":[-0.0318,0.0055],"vr2":[0.3631,0.1157],"wr":-12.176,"wr2":-10.514,"e":0.6864},{"b":3,"s":1,"n":[-0.9614,-0.2751],"vp":[1.4961,0.0108],"vp2":[-0.5163,-0.4901],"wp":-3.634,"vr":[-0.0286,0.0069],"vr2":[0.3281,0.1284],"wr":-12.042,"wr2":-10.801,"e":0.6694},{"b":3,"s":1,"n":[-0.9621,-0.2728],"vp":[1.1029,0.0045],"vp2":[-0.3784,-0.3461],"wp":0.853,"vr":[-0.0305,-0.0145],"vr2":[0.2609,0.0423],"wr":-12.002,"wr2":-10.824,"e":0.6581},{"b":3,"s":1,"n":[-0.9612,-0.2758],"vp":[1.2471,0.0074],"vp2":[-0.552,-0.3031],"wp":-1.645,"vr":[-0.0008,-0.0356],"vr2":[0.2912,-0.0012],"wr":-12.132,"wr2":-10.102,"e":0.7378},{"b":3,"s":1,"n":[-0.9657,-0.2595],"vp":[1.9556,0.011],"vp2":[-0.7271,-0.5139],"wp":2.447,"vr":[-0.0287,-0.0099],"vr2":[0.4819,0.0951],"wr":-12.149,"wr2":-9.521,"e":0.6898},{"b":3,"s":1,"n":[-0.9384,-0.3454],"vp":[1.9114,0.01],"vp2":[-0.684,-0.5819],"wp":3.435,"vr":[0.0297,0.0058],"vr2":[0.4927,0.0675],"wr":-12.075,"wr2":-10.908,"e":0.7518},{"b":3,"s":1,"n":[-0.98,-0.1991],"vp":[1.9154,0.0269],"vp2":[-0.8625,-0.3426],"wp":-2.884,"vr":[-0.0263,0.0151],"vr2":[0.5162,0.0858],"wr":-11.94,"wr2":-10.39,"e":0.7539},{"b":3,"s":1,"n":[-0.9715,-0.2369],"vp":[2.1561,0.0374],"vp2":[-0.8109,-0.4502],"wp":-5.508,"vr":[0.0085,0.0301],"vr2":[0.5639,0.0509],"wr":-11.926,"wr2":-9.137,"e":0.6964},{"b":3,"s":1,"n":[-0.8542,-0.5199],"vp":[1.6742,-0.0027],"vp2":[-0.3756,-0.7341],"wp":-5.541,"vr":[-0.0076,0.0319],"vr2":[0.3789,0.1479],"wr":-11.911,"wr2":-9.477,"e":0.7776},{"b":3,"s":1,"n":[-0.8885,-0.4589],"vp":[1.2444,0.0296],"vp2":[-0.355,-0.6062],"wp":6.304,"vr":[-0.017,0.0192],"vr2":[0.3024,0.1141],"wr":-12.059,"wr2":-10.169,"e":0.8127},{"b":3,"s":1,"n":[-0.9025,-0.4308],"vp":[1.1765,0.0094],"vp2":[-0.2067,-0.5806],"wp":-4.251,"vr":[-0.0369,-0.012],"vr2":[0.2314,0.1058],"wr":-12.001,"wr2":-10.901,"e":0.6258},{"b":3,"s":1,"n":[-0.9128,-0.4084],"vp":[1.2035,0.0179],"vp2":[-0.3601,-0.5135],"wp":-6.952,"vr":[-0.0289,0.0064],"vr2":[0.2645,0.1272],"wr":-12.028,"wr2":-10.815,"e":0.7363},{"b":3,"s":0,"n":[-0.7439,0.6683],"vp":[1.8658,0.0131],"vp2":[0.2486,1.2979],"wp":-3.607,"vr":[0.0272,-0.0039],"vr2":[0.2858,-0.2737],"wr":-11.835,"wr2":-12.81,"e":0.7946},{"b":3,"s":1,"n":[-0.1203,0.9927],"vp":[-0.004,-1.1672],"vp2":[0.0601,0.5918],"wp":6.092,"vr":[-0.082,0.0386],"vr2":[-0.1125,-0.2251],"wr":-11.697,"wr2":-10.87,"e":0.6551},{"b":3,"s":0,"n":[-0.8122,0.5834],"vp":[1.8325,0.0173],"vp2":[-0.0279,1.155],"wp":4.986,"vr":[-0.0156,0.0269],"vr2":[0.332,-0.1815],"wr":-11.659,"wr2":-10.92,"e":0.7116},{"b":3,"s":0,"n":[-0.9248,0.3804],"vp":[1.64,0.006],"vp2":[-0.3625,0.8917],"wp":-1.772,"vr":[0.0197,-0.022],"vr2":[0.3701,-0.2126],"wr":-11.874,"wr2":-11.296,"e":0.7377},{"b":3,"s":0,"n":[-0.8994,0.4371],"vp":[1.6278,0.0315],"vp2":[-0.206,0.9757],"wp":-3.846,"vr":[-0.0254,-0.0218],"vr2":[0.2654,-0.1625],"wr":-12.081,"wr2":-10.351,"e":0.6296},{"b":3,"s":0,"n":[-0.9561,0.293],"vp":[1.6859,0.0267],"vp2":[-0.5719,0.7652],"wp":2.487,"vr":[0.0154,-0.0189],"vr2":[0.3829,-0.176],"wr":-12.021,"wr2":-11.198,"e":0.7505},{"b":3,"s":0,"n":[-0.9654,0.2607],"vp":[1.7549,0.0278],"vp2":[-0.6634,0.8247],"wp":5.235,"vr":[0.0225,-0.0068],"vr2":[0.4258,-0.2346],"wr":-11.9,"wr2":-11.731,"e":0.7981},{"b":3,"s":0,"n":[-0.9411,0.3381],"vp":[1.0599,0.0152],"vp2":[-0.3372,0.5901],"wp":2.033,"vr":[-0.0136,-0.0278],"vr2":[0.2135,-0.1255],"wr":-12.197,"wr2":-10.826,"e":0.7635},{"b":3,"s":1,"n":[-0.9437,0.3307],"vp":[1.2583,0.0192],"vp2":[-0.3716,0.6669],"wp":-5.185,"vr":[-0.0207,0.0225],"vr2":[0.3085,-0.0653],"wr":-12.009,"wr2":-10.414,"e":0.7317},{"b":3,"s":0,"n":[-0.9599,0.2803],"vp":[1.9592,0.026],"vp2":[-0.5606,0.9253],"wp":0.162,"vr":[0.0333,0.0056],"vr2":[0.4839,-0.2159],"wr":-11.907,"wr2":-10.701,"e":0.7176},{"b":3,"s":0,"n":[-0.9394,0.3429],"vp":[1.3977,0.0274],"vp2":[-0.4459,0.7248],"wp":0.981,"vr":[-0.0266,-0.0121],"vr2":[0.3059,-0.1573],"wr":-11.943,"wr2":-9.943,"e":0.7616},{"b":3,"s":0,"n":[-0.9517,0.307],"vp":[1.6889,0.0288],"vp2":[-0.5641,0.7712],"wp":5.523,"vr":[-0.0097,0.0195],"vr2":[0.4188,-0.1357],"wr":-12.002,"wr2":-9.978,"e":0.7522},{"b":3,"s":1,"n":[-0.9466,-0.3223],"vp":[1.8434,-0.0077],"vp2":[-0.6751,-0.4855],"wp":-3.827,"vr":[-0.027,-0.0041],"vr2":[0.4255,0.1114],"wr":-12.12,"wr2":-9.492,"e":0.6975},{"b":3,"s":1,"n":[-0.9553,-0.2956],"vp":[1.8833,-0.0064],"vp2":[-0.6577,-0.4858],"wp":-2.155,"vr":[-0.0077,0.0247],"vr2":[0.4883,0.065],"wr":-11.907,"wr2":-9.577,"e":0.6997},{"b":3,"s":1,"n":[-0.9735,-0.2287],"vp":[1.6742,0.0038],"vp2":[-0.5903,-0.4048],"wp":-4.336,"vr":[0.0004,0.0189],"vr2":[0.4269,0.0979],"wr":-12.192,"wr2":-10.053,"e":0.6797},{"b":3,"s":0,"n":[-0.9718,0.2356],"vp":[1.7293,0.0146],"vp2":[-0.5982,0.7016],"wp":-1.519,"vr":[-0.0015,-0.0264],"vr2":[0.4316,-0.1731],"wr":-12.099,"wr2":-10.889,"e":0.7216},{"b":3,"s":0,"n":[-0.9745,0.2243],"vp":[1.7274,0.0184],"vp2":[-0.6175,0.6708],"wp":-3.496,"vr":[0.0081,0.0374],"vr2":[0.4359,-0.1172],"wr":-12.11,"wr2":-9.757,"e":0.7163},{"b":3,"s":0,"n":[-0.9626,0.271],"vp":[1.7863,0.0363],"vp2":[-0.6196,0.923],"wp":-0.406,"vr":[0.0244,-0.0011],"vr2":[0.4067,-0.2461],"wr":-11.807,"wr2":-11.081,"e":0.7739},{"b":3,"s":0,"n":[-0.9653,0.2611],"vp":[1.5934,0.0249],"vp2":[-0.496,0.6984],"wp":2.531,"vr":[0.022,-0.009],"vr2":[0.3825,-0.1613],"wr":-11.809,"wr2":-10.814,"e":0.7112},{"b":3,"s":0,"n":[-0.8937,0.4487],"vp":[1.9409,0.0307],"vp2":[-0.3717,1.051],"wp":0.539,"vr":[-0.0149,0.0149],"vr2":[0.4279,-0.1585],"wr":-11.976,"wr2":-10.8,"e":0.7223},{"b":3,"s":0,"n":[-0.9201,0.3916],"vp":[1.6198,0.021],"vp2":[-0.3797,0.8866],"wp":3.278,"vr":[-0.0143,0.024],"vr2":[0.3531,-0.1731],"wr":-11.896,"wr2":-10.344,"e":0.7239},{"b":3,"s":1,"n":[-0.9979,-0.0648],"vp":[1.7186,0.0177],"vp2":[-0.7906,-0.0056],"wp":2.881,"vr":[0.0195,-0.0227],"vr2":[0.4426,-0.0731],"wr":-12.059,"wr2":-10.493,"e":0.7221},{"b":3,"s":1,"n":[-0.9997,-0.0248],"vp":[0.9934,0.0208],"vp2":[-0.4723,0.0334],"wp":-0.63,"vr":[-0.0194,0.0174],"vr2":[0.2937,0.0144],"wr":-12.173,"wr2":-11.517,"e":0.7558},{"b":3,"s":1,"n":[-0.9955,0.0948],"vp":[1.4319,0.0187],"vp2":[-0.6982,0.1951],"wp":-0.279,"vr":[-0.0164,-0.0242],"vr2":[0.3233,-0.0266],"wr":-12.008,"wr2":-10.235,"e":0.7219},{"b":3,"s":1,"n":[-0.9983,-0.0575],"vp":[1.2336,0.0219],"vp2":[-0.5538,0.0331],"wp":-1.231,"vr":[0.0245,-0.0009],"vr2":[0.308,-0.0388],"wr":-11.842,"wr2":-11.747,"e":0.7086},{"b":3,"s":1,"n":[-0.9914,-0.1307],"vp":[1.3993,0.006],"vp2":[-0.7498,-0.13],"wp":-0.143,"vr":[0.028,0.0099],"vr2":[0.3966,0.0233],"wr":-11.97,"wr2":-9.751,"e":0.851},{"b":3,"s":1,"n":[-0.9922,-0.1244],"vp":[1.079,0.0087],"vp2":[-0.5042,-0.109],"wp":1.548,"vr":[-0.0177,-0.0167],"vr2":[0.237,0.0379],"wr":-11.883,"wr2":-10.756,"e":0.6907}];
 
 function axes(ctx, L, T, Wd, Hd, xr, yr, xl, yl, xt, yt) {
   const X = v => L + Wd * (v - xr[0]) / (xr[1] - xr[0]), Y = v => T + Hd - Hd * (v - yr[0]) / (yr[1] - yr[0]);
@@ -412,7 +476,7 @@ function axes(ctx, L, T, Wd, Hd, xr, yr, xl, yl, xt, yt) {
   ctx.save(); ctx.translate(L - 44, T + Hd / 2 + 40); ctx.rotate(-Math.PI / 2); ctx.fillText(yl, 0, 0); ctx.restore();
   return [X, Y];
 }
-const runCol = b => b === 1 ? '#58a6ff' : '#e3b341';
+const runCol = b => ['', '#58a6ff', '#3fb9a6', '#d2a8ff'][b];   // omega_H 0-1, 3, +-12 rad/s
 const un = h => -((h.vp[0] - h.vr[0]) * h.n[0] + (h.vp[1] - h.vr[1]) * h.n[1]);
 
 // ---------- slide 5: e vs v_n ----------
@@ -424,11 +488,10 @@ function drawE() {
   const line = (f, col, dash, w = 2) => { ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
     for (let v = 0; v <= 2.8; v += 0.05) { const y = Y(Math.max(0.4, Math.min(1, f(v)))); v ? ctx.lineTo(X(v), y) : ctx.moveTo(X(v), y); } ctx.stroke(); ctx.setLineDash([]); };
   line(v => 0.90, '#30363d', [2, 4], 1.5); ctx.fillStyle = '#6e7681'; ctx.font = '12px system-ui'; ctx.fillText('wall e_n ≈ 0.90', X(2.2), Y(0.90) - 6);
-  line(v => 0.775 - 0.08 * v, '#8b949e', [6, 5]);
-  line(v => 0.72 - 0.05 * v, '#e6e9ec', [], 2.5);
-  line(eOf, '#ffffff', [1, 3], 2);
+  line(v => 0.617, '#8b949e', [6, 5]);
+  line(eOf, '#ffffff', [], 2.5);
   for (const h of HITS) { const v = un(h); if (v < 0.3) continue;   // too slow for a clean ratio
-    ctx.fillStyle = runCol(h.b); ctx.beginPath(); ctx.arc(X(v), Y(h.e), 4.5, 0, 7); ctx.fill(); }
+    ctx.fillStyle = runCol(h.b); ctx.beginPath(); ctx.arc(X(v), Y(Math.max(0.4, Math.min(1, h.e))), 3.5, 0, 7); ctx.fill(); }
 }
 
 // ---------- slide 6: predicted vs measured ----------
@@ -457,95 +520,125 @@ function drawPred() {
     const dS = S.map(o => hyp(o.m.vp2) - hyp(o.h.vp2));
     const dR = S.map(o => hyp([o.m.vr2[0] - o.h.vr2[0], o.m.vr2[1] - o.h.vr2[1]]));
     return `<td>${S.length}</td><td>${rms(dA).toFixed(1)}°</td><td>${rms(dS).toFixed(3)}</td><td>${rms(dR).toFixed(3)}</td>`; };
+  const plan = (() => { const S = HITS.map(h => ({ h, m: plannerImpact(h.vp, h.vr, h.n) })).filter(o => o.m);
+    const dA = S.map(o => ((angDeg(o.m.vp2) - angDeg(o.h.vp2) + 540) % 360) - 180), dS = S.map(o => hyp(o.m.vp2) - hyp(o.h.vp2));
+    const dR = S.map(o => hyp([o.m.vr2[0] - o.h.vr2[0], o.m.vr2[1] - o.h.vr2[1]]));
+    return `<td>${S.length}</td><td>${rms(dA).toFixed(1)}°</td><td>${rms(dS).toFixed(3)}</td><td>${rms(dR).toFixed(3)}</td>`; })();
   document.getElementById('tPred').innerHTML = `<table style="font-size:13px">
     <tr><td>RMS error</td><td>hits</td><td>dir v′</td><td>|v′|</td><td>v<sub>H</sub>′</td></tr>
-    <tr><td style="color:#58a6ff">run 1 head-on</td>${row(1)}</tr>
-    <tr><td style="color:#e3b341">run 2 oblique</td>${row(2)}</tr>
-    <tr><td style="color:var(--fg)">all</td>${row(0)}</tr></table>
-    <p class="note" style="margin-top:6px">Current coefficients: e<sub>n,0</sub> ${E0}, k ${K}, μ ${MU}, e<sub>t</sub> ${ET}, m/m<sub>H</sub> ${Q.toFixed(3)}. Try μ = 0 on slide 4: the run 2 direction error goes up.</p>`;
+    <tr><td style="color:#58a6ff">ω<sub>H</sub> 0–1</td>${row(1)}</tr>
+    <tr><td style="color:#3fb9a6">ω<sub>H</sub> 3</td>${row(2)}</tr>
+    <tr><td style="color:#d2a8ff">ω<sub>H</sub> ±12</td>${row(3)}</tr>
+    <tr><td style="color:var(--fg)"><b>all, Walton (ours)</b></td>${row(0)}</tr>
+    <tr><td style="color:#8b949e">all, planner today</td>${plan}</tr></table>
+    <p class="note" style="margin-top:6px">Current coefficients: e<sub>n</sub> ${E0}, μ ${MU}, e<sub>t</sub> ${ET}, m/m<sub>H</sub> ${Q.toFixed(3)}. Try μ = 0 on slide 4: the direction error goes up.</p>`;
 }
 
-// ---------- slide 7: yaw kick sketch ----------
+// ---------- slide 7: yaw kick per run (medians, hits_20261208_weighed.yaml; model: robot_hits.impact, e_n(u_n), mu 0.082, e_t 0) ----------
+const YAW = [[0, 0.12, -0.13], [0.3, -0.18, -0.19], [1, -0.21, -0.49], [3, -0.36, -0.17], [12, -1.10, -0.75], [-12, 1.27, 0.77]];
 function drawYaw() {
   const c = document.getElementById('cYaw'), ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
-  const [X, Y] = axes(ctx, 80, 30, 780, 340, [-50, 350], [-0.2, 1.2], 'time since contact [ms]', 'ω_H [rad/s]',
-    [-50, 0, 50, 100, 150, 200, 250, 300, 350], [0, 0.2, 0.4, 0.6, 0.8, 1.0]);
-  ctx.fillStyle = 'rgba(240,96,90,0.12)'; ctx.fillRect(X(21), 30, X(45) - X(21), 340);
-  ctx.fillStyle = '#f0605a'; ctx.font = '12px system-ui'; ctx.fillText('motors saturated', X(21) - 4, 46);
-  ctx.strokeStyle = '#8b949e'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(13), 30); ctx.lineTo(X(13), 370); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = '#8b949e'; ctx.fillText('controller reacts (13 ms)', X(13) + 4, 64);
-  // sketch through: 0 before, +1.05 in the contact frame, mean +0.6 over 0-13 ms, 0.4 @100, 0.13 @250
-  const pts = [[-50, 0], [-4, 0], [0, 1.05], [13, 0.75], [40, 0.55], [100, 0.4], [180, 0.22], [250, 0.13], [350, 0.06]];
-  ctx.strokeStyle = '#3fb9a6'; ctx.lineWidth = 3; ctx.beginPath();
-  pts.forEach(([t, w], i) => i ? ctx.lineTo(X(t), Y(w)) : ctx.moveTo(X(t), Y(w))); ctx.stroke();
-  for (const [t, w, lab] of [[0, 1.05, 'jump +1.05 (median)'], [100, 0.4, '+0.4 @ 100 ms'], [250, 0.13, '+0.13 @ 200–300 ms']]) {
-    ctx.fillStyle = '#e6e9ec'; ctx.beginPath(); ctx.arc(X(t), Y(w), 5, 0, 7); ctx.fill(); ctx.fillText(lab, X(t) + 8, Y(w) - 8); }
-  ctx.strokeStyle = '#f0605a'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(X(-50), Y(0)); ctx.lineTo(X(350), Y(0)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = '#f0605a'; ctx.fillText('model, head-on: Δω_H = 0', X(200), Y(0) + 18);
-  // CoM offset needed for +0.6 rad/s on a head-on hit
-  const row = v => { const im = impact([v, 0], 0, [0, 0], 0, [-1, 0]); return `<tr><td>${v} m/s</td><td>P<sub>n</sub> = ${(1000 * im.Pn).toFixed(0)} mN·s</td><td>d ≈ ${(1000 * 0.6 * IR / im.Pn).toFixed(1)} mm</td></tr>`; };
-  document.getElementById('tYaw').innerHTML = `<table style="font-size:13px"><tr><td>head-on at</td><td></td><td>offset for +0.6 rad/s</td></tr>${row(1)}${row(2)}${row(2.7)}</table>`;
+  const [X, Y] = axes(ctx, 80, 30, 780, 340, [0, 6], [-1.4, 1.4], 'hovercraft spin ω_H before the hit [rad/s]', 'Δω_H per hit [rad/s]', [], [-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2]);
+  ctx.strokeStyle = '#6e7681'; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(6), Y(0)); ctx.stroke();
+  const w = 0.3;
+  YAW.forEach(([wH, m, mdl], i) => {
+    const x = i + 0.5;
+    for (const [v, col, dx] of [[m, '#3fb9a6', -w], [mdl, '#6e7681', 0]]) { ctx.fillStyle = col; ctx.fillRect(X(x + dx), Math.min(Y(0), Y(v)), X(w) - X(0), Math.abs(Y(v) - Y(0))); }
+    ctx.fillStyle = '#e6e9ec'; ctx.font = '13px system-ui'; ctx.fillText(String(wH), X(x) - 8, Y(-1.4) + 15);
+    ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+    for (const [v, col, dx] of [[m, '#3fb9a6', -w], [mdl, '#8b949e', 0]])
+      { ctx.fillStyle = col; ctx.fillText((v > 0 ? '+' : '') + v.toFixed(2), X(x + dx + w / 2), v > 0 ? Y(v) - 6 : Y(v) + 15); }
+    ctx.textAlign = 'start';
+  });
+  // legend
+  ctx.font = '13px system-ui';
+  ctx.fillStyle = '#3fb9a6'; ctx.fillRect(X(0.05), Y(1.3) - 10, 12, 12); ctx.fillStyle = '#c9d1d9'; ctx.fillText('measured (median per run)', X(0.05) + 18, Y(1.3));
+  ctx.fillStyle = '#6e7681'; ctx.fillRect(X(0.05), Y(1.12) - 10, 12, 12); ctx.fillStyle = '#c9d1d9'; ctx.fillText('model (μ = 0.082, e_t = 0)', X(0.05) + 18, Y(1.12));
+  ctx.strokeStyle = '#f0605a'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(0), Y(0.6)); ctx.lineTo(X(1), Y(0.6)); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+  ctx.fillStyle = '#f0605a'; ctx.fillText('2026-11-28: +0.6', X(0.05), Y(0.6) - 6);
 }
 
 // ---------- slide 8: slip ratio, why spin ----------
-// [run, |u_t|/|u_n| before, |du_t|/|u_n|] per measured hit (hits.yaml, all four yaw rates measured)
-const SLIP = [[1,0.128,0.079],[1,0.155,0.127],[1,0.023,0.039],[1,0.037,0.074],[1,0.244,0.21],[1,0.189,0.146],[1,0.07,0.012],[1,0.09,0.051],[1,0.031,0.0],[1,0.039,0.069],[1,0.015,0.072],[1,0.036,0.077],[1,0.111,0.148],[1,0.02,0.067],[1,0.114,0.169],[1,0.043,0.06],[1,0.031,0.06],[1,0.023,0.019],[1,0.071,0.11],[1,0.167,0.209],[1,0.044,0.11],[1,0.125,0.152],[1,0.066,0.105],[1,0.046,0.089],[1,0.062,0.098],[1,0.083,0.114],[1,0.073,0.101],[1,0.368,0.556],[1,0.071,0.109],[1,0.072,0.064],[1,0.004,0.036],[2,0.227,0.29],[2,0.054,0.074],[2,0.368,0.389],[2,0.501,0.457],[2,0.647,0.22],[2,0.492,0.263],[2,0.518,0.372],[2,0.7,0.06],[2,0.694,0.349],[2,0.664,0.34],[2,0.707,0.475]];
+// regimes.json: [sliding, |u_t|/|u_n| before, |du_t|/|u_n|, u_t, u_t', P_t/P_n against the slip, omega_H group]
+const REG = [[0,0.0946,0.0976,-0.1732,0.0054,0.0427,1],[0,0.1096,0.1279,-0.1281,0.0214,0.0357,1],[0,0.0515,0.0366,-0.0627,-0.0181,0.0029,1],[0,0.062,0.0731,0.1176,-0.021,0.0172,1],[0,0.0883,0.0819,-0.1822,-0.0132,0.0134,1],[0,0.0584,0.066,-0.0964,0.0126,0.0309,1],[0,0.1165,0.1016,-0.1921,-0.0246,0.0098,1],[0,0.1688,0.1849,-0.1489,0.0142,0.0286,1],[0,0.0985,0.1107,0.1311,-0.0162,0.0134,1],[0,0.1394,0.1475,0.1492,-0.0086,-0.0011,1],[0,0.1119,0.1008,0.189,0.0188,0.0064,1],[0,0.0179,0.0429,0.0349,-0.0485,0.0148,1],[0,0.0679,0.0907,0.1094,-0.0368,0.028,1],[0,0.0691,0.0726,-0.1046,0.0053,0.0319,1],[0,0.2462,0.2709,0.4072,-0.0408,0.0744,1],[0,0.072,0.0589,0.1255,0.0229,-0.0111,1],[0,0.0788,0.0686,-0.1257,-0.0162,0.0155,1],[0,0.3168,0.2777,0.245,0.0302,0.0387,1],[0,0.4012,0.4232,0.793,-0.0434,0.0558,1],[1,0.52,0.4633,-0.7196,-0.0784,0.1117,1],[1,0.771,0.485,-0.9914,-0.3678,0.1143,1],[1,0.6167,0.2978,-0.7628,-0.3944,0.0539,1],[1,0.669,0.3498,-0.4283,-0.2044,0.0786,1],[1,0.461,0.4183,-0.485,-0.0449,0.0927,1],[1,0.8017,0.4056,-0.4183,-0.2066,0.0936,1],[1,0.8561,0.2373,0.6306,0.4558,0.0061,1],[1,0.5999,0.2381,0.6427,0.3876,0.0101,1],[1,0.4403,0.2814,0.5599,0.2021,0.0429,1],[0,0.2084,0.2213,0.2299,-0.0142,0.0467,1],[1,0.7681,0.3077,-1.0653,-0.6385,0.0495,1],[0,0.3401,0.3455,-0.3198,0.0051,0.0766,1],[0,0.1041,0.0917,-0.1224,-0.0146,0.0337,1],[1,0.481,0.4735,-0.5282,-0.0082,0.1044,1],[0,0.1606,0.1376,0.1979,0.0283,0.0276,1],[0,0.1583,0.146,0.1968,0.0153,0.0672,1],[0,0.104,0.0918,0.1179,0.0138,0.0249,1],[0,0.0472,0.1494,-0.0583,0.1264,0.0123,1],[0,0.354,0.3834,-0.4279,0.0356,0.0844,1],[0,0.2187,0.2431,-0.3478,0.0389,0.0707,1],[0,0.0409,0.0944,-0.0592,0.0776,0.0207,1],[0,0.1549,0.2341,0.2404,-0.1229,0.0746,1],[0,0.1798,0.1383,0.2507,0.0579,0.0533,1],[0,0.0705,-0.0036,-0.1019,-0.1071,-0.0162,1],[1,0.6002,0.3496,-0.8522,-0.3558,0.0586,1],[1,0.6555,0.3727,-0.574,-0.2477,0.0948,1],[1,0.5371,0.3421,-0.8303,-0.3015,0.0773,1],[1,0.5815,0.4301,-0.8857,-0.2307,0.0874,1],[1,0.5975,0.3123,-1.0096,-0.4818,0.0451,1],[1,0.7952,0.4262,-1.212,-0.5624,0.0999,1],[0,0.3825,0.3985,-0.5475,0.0228,0.0688,1],[1,0.6579,0.743,-0.9697,0.1255,0.1674,1],[1,0.5464,0.3855,-0.8759,-0.258,0.0901,1],[0,0.4185,0.3918,0.5639,0.036,0.0911,1],[0,0.0237,0.0492,-0.0348,0.0373,0.0104,1],[0,0.1796,0.1931,-0.3242,0.0244,0.0346,1],[0,0.0115,0.0143,0.026,-0.0062,0.0098,1],[0,0.0446,0.0788,-0.0998,0.0763,0.0419,1],[0,0.0072,-0.0168,-0.0183,-0.0611,0.019,1],[0,0.0774,0.1314,0.155,-0.108,0.0355,1],[0,0.3277,0.3537,0.4803,-0.0381,0.0472,1],[0,0.2241,0.2446,0.2993,-0.0274,0.0627,1],[0,0.422,0.4552,0.628,-0.0495,0.1195,1],[1,0.552,0.4947,-0.9603,-0.0997,0.1121,1],[1,0.5001,0.4613,-0.9167,-0.0711,0.0862,1],[1,0.4628,0.2939,-0.7865,-0.2869,0.087,1],[0,0.0393,0.0521,-0.0824,0.0269,0.0371,1],[0,0.0018,-0.0112,-0.004,-0.0291,0.0066,1],[0,0.0623,0.0092,-0.1353,-0.1153,-0.0136,1],[0,0.0861,0.0505,-0.173,-0.0717,0.0005,1],[0,0.1418,0.163,-0.3148,0.0472,0.0196,1],[0,0.2761,0.2964,0.6228,-0.0457,0.0628,1],[0,0.2894,0.3126,0.6435,-0.0517,0.0601,1],[0,0.3241,0.291,0.6502,0.0664,0.0485,1],[1,0.5484,0.3755,1.0968,0.3458,0.0857,1],[1,0.7897,0.6874,1.0989,0.1424,0.1767,1],[1,0.5816,0.2859,1.0761,0.5472,0.0397,1],[1,0.7024,0.8176,-1.3367,0.2192,0.2058,1],[1,0.5143,0.4259,-1.1216,-0.1929,0.0809,1],[1,0.5146,0.3709,-1.0322,-0.2883,0.0599,1],[0,0.0525,0.0644,-0.1182,0.0267,-0.0112,1],[0,0.0148,-0.0024,0.0363,0.042,0.0039,1],[0,0.0782,0.0405,-0.1573,-0.0758,0.011,1],[1,0.5851,0.5259,1.0155,0.1027,0.1374,1],[1,0.622,0.4023,-1.2195,-0.4306,0.0663,1],[1,0.7761,0.3569,-1.1868,-0.6411,0.0616,1],[1,0.5,0.3267,-0.9269,-0.3213,0.0775,1],[1,0.7158,0.4801,-1.2987,-0.4276,0.1233,1],[0,0.0521,0.0832,-0.1065,0.0634,-0.0009,1],[0,0.0456,0.098,-0.1012,0.1164,0.0207,1],[0,0.1761,0.2262,-0.347,0.0986,0.0707,1],[0,0.1619,0.1733,0.351,-0.0247,0.0632,1],[0,0.1364,0.1409,-0.2701,0.0088,0.0389,1],[0,0.1869,0.2285,-0.3553,0.0791,0.0545,1],[0,0.2451,0.2153,-0.4842,-0.059,0.0718,1],[0,0.233,0.2133,0.3387,0.0286,0.0498,1],[0,0.1848,0.163,0.3911,0.046,0.0733,1],[0,0.3228,0.3264,0.5817,-0.0064,0.0796,1],[0,0.1498,0.1029,0.3372,0.1057,0.0181,1],[0,0.3867,0.4457,0.7446,-0.1134,0.0984,1],[1,0.588,0.4996,0.9272,0.1394,0.1436,1],[1,0.4668,0.4263,0.7909,0.0687,0.0642,1],[1,0.5528,0.2665,0.7566,0.3917,0.0526,1],[1,0.6694,0.6184,1.0021,0.0763,0.1276,1],[0,0.3698,0.3294,0.6788,0.0742,0.0514,1],[1,0.5109,0.5739,0.8594,-0.106,0.1642,1],[1,0.7211,0.4674,1.1678,0.4109,0.1112,1],[1,0.8068,0.4162,-1.4296,-0.6922,0.1047,1],[1,0.7157,0.4103,-1.0063,-0.4294,0.0791,1],[1,0.4431,0.36,-0.7573,-0.1421,0.0822,1],[1,0.502,0.4482,-1.0307,-0.1105,0.0929,1],[0,0.3641,0.3749,-0.7603,0.0227,0.0547,1],[1,0.5318,0.6188,-1.2394,0.2027,0.1542,1],[1,0.6906,0.5321,-1.4228,-0.3267,0.1123,1],[1,0.9498,0.5585,-1.1185,-0.4608,0.1549,1],[1,0.7092,0.3196,-0.9169,-0.5037,0.0757,1],[0,0.3335,0.3746,-0.2131,0.0263,0.1211,1],[1,0.6648,0.5047,-0.85,-0.2047,0.1091,1],[1,0.7545,0.336,-0.9267,-0.5141,0.0683,1],[1,0.7283,0.4085,-1.0844,-0.4762,0.1031,1],[0,0.0035,-0.006,0.0089,0.0241,0.0232,2],[0,0.2029,0.1669,0.4575,0.0812,0.0374,2],[0,0.1763,0.1239,0.3721,0.1106,0.0255,2],[0,0.0976,0.1017,0.2213,-0.0094,0.0009,2],[0,0.1761,0.2461,-0.3483,0.1385,0.0502,2],[0,0.1786,0.1598,-0.3828,-0.0402,0.0531,2],[0,0.2365,0.2609,-0.3852,0.0397,0.0504,2],[0,0.0775,0.0939,-0.1046,0.0221,-0.0142,2],[0,0.2677,0.2825,-0.43,0.0238,0.0192,2],[0,0.186,0.1909,-0.3429,0.0091,0.0115,2],[1,0.5942,0.5341,-1.0816,-0.1095,0.1328,2],[0,0.4196,0.411,-0.7569,-0.0155,0.1069,2],[1,0.6617,0.3852,-0.6702,-0.28,0.0781,2],[1,0.4335,0.3226,-1.0142,-0.2595,0.0469,2],[1,0.8482,0.6784,-1.626,-0.3255,0.147,2],[1,0.7325,0.3645,-1.498,-0.7525,0.1015,2],[0,0.2183,0.219,0.485,-0.0014,0.0164,2],[1,0.5892,0.6654,1.2519,-0.162,0.1695,2],[1,0.5557,0.3745,1.2034,0.3923,0.086,2],[1,0.7046,0.3754,1.3906,0.6497,0.0889,2],[0,0.2786,0.2654,0.4686,0.0221,0.0447,2],[1,0.5125,0.3702,0.9611,0.2668,0.0947,2],[0,0.3181,0.3635,0.3196,-0.0456,0.0832,2],[1,0.9913,0.3856,-1.0129,-0.6189,0.0568,3],[1,1.254,0.4881,-1.3411,-0.8191,0.1388,3],[1,1.4407,0.3117,-1.0637,-0.8336,0.0539,3],[1,0.5094,0.1922,-1.0173,-0.6335,0.0067,3],[0,0.3926,0.1863,-0.9111,-0.4786,0.0439,3],[1,0.86,0.6473,-1.0516,-0.2601,0.1349,3],[1,1.7134,0.3139,-1.0268,-0.8387,0.0441,3],[1,0.57,0.3286,-0.965,-0.4087,0.0824,3],[1,0.6166,0.2714,-1.0902,-0.6103,0.0184,3],[1,1.7135,0.4072,-1.0659,-0.8126,0.1004,3],[1,1.237,0.4609,-1.5072,-0.9456,0.1151,3],[1,0.8618,0.3126,-1.2981,-0.8272,0.0279,3],[1,0.469,0.2432,-0.7714,-0.3714,0.0327,3],[1,0.6319,0.3781,-0.7839,-0.3149,0.0449,3],[1,0.4277,0.4569,-0.6596,0.045,0.0913,3],[0,0.3754,0.324,-0.6448,-0.0884,0.0709,3],[0,0.0698,0.1385,-0.1743,0.1712,-0.0051,3],[0,0.2168,0.2232,-0.4671,0.0138,0.032,3],[0,0.072,0.0956,-0.1101,0.036,0.0005,3],[1,0.7522,0.2217,-0.569,-0.4013,0.0162,3],[0,0.0291,0.0297,0.0585,-0.0012,0.0062,3],[0,0.0259,0.0418,0.0548,-0.0335,0.0267,3],[0,0.0981,0.0504,0.1715,0.0833,0.0571,3],[0,0.1812,0.1434,-0.3246,-0.0677,0.0231,3],[0,0.0583,0.0146,0.1091,0.0818,0.0138,3],[0,0.0155,0.0274,0.023,-0.0175,0.0128,3],[1,0.8617,0.5258,-1.6557,-0.6454,0.0716,3],[1,1.1334,0.4351,-1.5693,-0.9668,0.0803,3],[1,1.007,0.4423,-1.5953,-0.8946,0.0654,3],[1,1.6599,0.432,-2.5514,-1.8875,0.0882,3],[1,1.5296,0.6617,-2.1013,-1.1923,0.163,3],[0,0.0498,0.058,-0.0363,0.0059,-0.0421,3],[1,2.1937,0.5459,-2.5865,-1.9429,0.1383,3],[1,1.6518,0.5543,-1.077,-0.7156,0.1083,3],[1,1.0003,0.4592,-1.7973,-0.9722,0.1117,3],[1,1.0466,0.7088,-2.0294,-0.655,0.1258,3],[1,1.4656,0.3012,-1.6318,-1.2964,0.0696,3],[1,3.4931,0.4877,-1.4452,-1.2434,0.1105,3],[1,1.8635,0.4449,-1.5376,-1.1705,0.1046,3],[1,1.1094,0.2791,-0.371,-0.2777,0.0377,3],[0,0.2511,0.1612,0.5314,0.1902,0.0104,3],[1,0.9545,0.293,0.6498,0.4503,0.067,3],[1,0.8893,0.3515,0.7716,0.4666,0.0609,3],[1,1.1057,0.3559,0.6908,0.4684,0.0023,3],[1,0.6794,0.3489,0.6314,0.3072,0.0608,3],[0,0.4078,0.3804,0.7182,0.0483,0.0874,3],[1,0.7566,0.5088,1.362,0.446,0.1271,3],[1,0.5637,0.3193,1.0263,0.445,0.0371,3],[1,2.2868,0.5428,0.5335,0.4069,0.0727,3],[1,0.5274,0.2863,0.8032,0.3672,0.0529,3],[1,0.566,0.3257,0.677,0.2875,0.0787,3],[1,0.6,0.1294,0.6849,0.5371,-0.0182,3],[1,0.6035,0.2128,0.7751,0.5018,0.0066,3],[1,0.5877,0.2658,0.6651,0.3643,0.0015,3],[1,0.959,0.4205,1.4707,0.8258,0.0883,3],[1,0.9447,0.2524,1.3859,1.0156,0.0348,3],[1,1.0051,0.3198,1.1012,0.7508,0.0439,3],[1,0.9986,0.5044,1.2096,0.5987,0.109,3],[1,0.6554,0.4535,1.2595,0.3881,0.0694,3],[1,0.7758,0.512,1.371,0.4661,0.1292,3],[1,0.6885,0.3042,1.3118,0.7323,0.0683,3],[1,0.7324,0.4241,1.5293,0.6438,0.0764,3],[1,1.3616,0.8851,1.9316,0.676,0.2069,3],[1,1.06,0.4293,1.1931,0.7099,0.0987,3],[1,1.3513,0.2585,1.4923,1.2068,0.0422,3],[1,1.397,0.4642,1.5781,1.0537,0.0934,3],[0,0.2114,0.2096,-0.2867,-0.0025,0.0606,3],[1,0.558,0.65,0.6732,-0.111,0.1583,3],[0,0.2846,0.2342,-0.4288,-0.0759,0.0742,3],[0,0.1687,0.1328,0.251,0.0534,0.0262,3],[0,0.1433,0.2032,0.2098,-0.0877,0.0231,3],[0,0.1398,0.1794,0.2214,-0.0628,0.0188,3],[0,0.0991,0.1661,0.1648,-0.1116,0.0546,3],[0,0.3809,0.3048,0.3792,0.0757,0.0455,3],[1,0.4985,0.1716,0.6022,0.3949,0.0412,3],[0,0.1457,0.2322,0.2684,-0.1594,0.0588,3],[0,0.2085,0.2481,0.2762,-0.0524,0.0117,3],[0,0.0722,0.1369,0.1165,-0.1043,0.0063,3],[1,0.8978,0.6607,1.5886,0.4195,0.1416,3],[1,0.8333,0.4693,1.4976,0.6541,0.1141,3],[1,0.8627,0.3141,1.4027,0.892,0.0523,3],[0,0.2706,0.2262,0.4525,0.0742,0.0492,3],[0,0.359,0.3274,0.603,0.0531,0.0452,3],[0,0.1941,0.2847,0.3272,-0.1527,0.0788,3],[0,0.1956,0.2406,0.295,-0.0679,0.0477,3],[0,0.0415,0.0601,-0.0722,0.0324,0.0498,3],[0,0.0537,0.1093,0.0808,-0.0836,0.0062,3],[1,0.4788,0.4578,0.8131,0.0357,0.0556,3],[1,0.8848,0.2483,0.8959,0.6445,0.0334,3],[1,0.4662,0.1344,0.6703,0.477,-0.0123,3],[1,0.7604,0.2995,0.9188,0.5569,0.0639,3],[1,0.755,0.4289,1.026,0.4431,0.068,3],[1,0.8145,0.2432,0.8889,0.6235,0.0506,3]];
 function drawSpin() {
   const c = document.getElementById('cSpin'), ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
-  const L = 80, T = 50, Wd = 780, Hd = 330, xm = 1.0, ym = 0.6;
+  const L = 80, T = 50, Wd = 780, Hd = 330, xm = 1.2, ym = 0.9;
   const [X, Y] = axes(ctx, L, T, Wd, Hd, [0, xm], [0, ym], 'slip ratio |u_t| / |u_n| before the hit', '|Δu_t| / |u_n|',
-    [0, 0.2, 0.4, 0.6, 0.8, 1.0], [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+    [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2], [0, 0.2, 0.4, 0.6, 0.8]);
   // spin-experiment band and noise floor
-  ctx.fillStyle = 'rgba(86,211,100,0.10)'; ctx.fillRect(X(0.15), T, X(0.85) - X(0.15), Hd);
+  ctx.fillStyle = 'rgba(86,211,100,0.10)'; ctx.fillRect(X(0.15), T, X(1.2) - X(0.15), Hd);
   ctx.fillStyle = '#56d364'; ctx.font = '12px system-ui'; ctx.fillText('hovercraft spinning, head-on shots', X(0.15) + 6, T + 16);
   ctx.fillStyle = 'rgba(139,148,158,0.15)'; ctx.fillRect(L, Y(0.05), Wd, Y(0) - Y(0.05));
-  ctx.fillStyle = '#8b949e'; ctx.fillText('noise floor', X(0.86), Y(0.05) + 14);
+  ctx.fillStyle = '#8b949e'; ctx.fillText('noise floor', X(1.04), Y(0.05) + 14);
   // top axis: omega_H that gives this slip ratio at |u_n| = 1 m/s
   ctx.fillStyle = '#56d364'; ctx.font = '11px system-ui';
-  for (const w of [0, 3, 6, 9, 12, 14]) { const sx = RR * w; if (sx <= xm) ctx.fillText(String(w), X(sx) - 4, T - 8); }
-  ctx.fillText('|ω_H| [rad/s] at |u_n| = 1 m/s', X(0.62), T - 24);
-  // model curves with the same plateau mu (1 + e_t), different (mu, e_t)
-  const mp = Q * MR, ratio = ((1 + 1 / 0.5) / mp + 1 / MR + RR * RR / IR) / (1 / mp + 1 / MR), en = 0.62;
-  const curve = (mu, et, col, dash, lab, off) => {
+  for (const w of [0, 3, 6, 9, 12, 15]) { const sx = RR * w; if (sx <= xm) ctx.fillText(String(w), X(sx) - 4, T - 8); }
+  ctx.fillText('|ω_H| [rad/s] at |u_n| = 1 m/s', X(0.85), T - 24);
+  // fitted model
+  const mp = Q * MR, ratio = ((1 + 1 / 0.5) / mp + 1 / MR + RR * RR / IR) / (1 / mp + 1 / MR), en = E0;
+  const labels = [];
+  const curve = (mu, et, col, dash, lab) => {
     const lam = mu * (1 + en) * ratio;
     ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath();
     ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(lam), Y((1 + et) * lam)); ctx.lineTo(X(xm), Y((1 + et) * lam)); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = col; ctx.font = '12px system-ui'; ctx.fillText(lab, X(0.55), Y((1 + et) * lam) - 8 - off);
+    labels.push([lab, X(0.62), Y((1 + et) * lam) - 8, col]);
   };
-  const P = 0.067;   // mu (1 + e_t) seen by the sliding hits
-  curve(P, 0, '#e6e9ec', [], 'μ = 0.067, e_t = 0', 0);
-  curve(P / 1.18, 0.18, '#e3b341', [8, 5], 'μ = 0.057, e_t = 0.18 (hits.yaml fit)', 16);
-  curve(P / 1.5, 0.5, '#f0605a', [3, 4], 'μ = 0.045, e_t = 0.5', 32);
-  for (const [b, x, y] of SLIP) { ctx.fillStyle = runCol(b); ctx.beginPath(); ctx.arc(X(x), Y(Math.min(y, ym)), 4.5, 0, 7); ctx.fill(); }
+  curve(0.082, 0, '#e6e9ec', [], 'fit: μ = 0.082, e_t = 0');
+  for (const [sl, x, y] of REG) { if (x > xm) continue; ctx.fillStyle = sl ? '#f0605a' : '#e3b341'; ctx.beginPath(); ctx.arc(X(x), Y(Math.max(0, Math.min(y, ym))), 3.5, 0, 7); ctx.fill(); }
   const st = play(), im = impact(st.vp, st.wp, st.vr, st.wr, st.n);   // the Try-it slide's state
   if (im) {
     const x = Math.abs(im.ut) / -im.un, y = (1 + ET) * Math.min(im.need, im.budget) / -im.un;
     if (x <= xm) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(x), Y(Math.min(y, ym)), 7, 0, 7); ctx.fill();
-      ctx.font = '12px system-ui'; ctx.fillText((im.stick ? 'stick' : 'slide') + ' (Try it, ω_H = ' + st.wr + ' rad/s)', X(x) + 10, Y(Math.min(y, ym)) + 18); }
+      labels.push([(im.stick ? 'stick' : 'slide') + ' (Try it, ω_H = ' + st.wr + ' rad/s)', X(x) + 10, Y(Math.min(y, ym)) + 18, '#fff']); }
   }
+  // labels last, on a dark box, so no dot covers them
+  ctx.font = '12px system-ui';
+  for (const [txt, x, y, col] of labels) { const w = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(11,15,19,0.85)'; ctx.fillRect(x - 3, y - 12, w + 6, 16); ctx.fillStyle = col; ctx.fillText(txt, x, y); }
 }
-function redraw() { drawE(); drawPred(); drawYaw(); drawSpin(); }
+// ---------- slide 9: the two per-regime fits ----------
+function drawReg() {
+  const c = document.getElementById('cReg'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const [X1, Y1] = axes(ctx, 70, 30, 340, 340, [-1, 1], [-1, 1], 'u_t before [m/s]', "u_t' after [m/s]", [-1, -0.5, 0, 0.5, 1], [-1, -0.5, 0, 0.5, 1]);
+  const labels = [], box = ([txt, x, y, col]) => { ctx.font = '12px system-ui'; const w = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(11,15,19,0.85)'; ctx.fillRect(x - 3, y - 12, w + 6, 16); ctx.fillStyle = col; ctx.fillText(txt, x, y); };
+  const ln = (k, col, dash, lab, xl, yl) => { ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X1(-1), Y1(k)); ctx.lineTo(X1(1), Y1(-k)); ctx.stroke(); ctx.setLineDash([]);
+    labels.push([lab, X1(xl), Y1(yl), col]); };
+  ln(-0.03, '#e6e9ec', [], 'fit e_t = −0.03', -0.95, 0.12);
+  for (const [sl, , , u0, u1] of REG) if (!sl && Math.abs(u0) <= 1) { ctx.fillStyle = '#e3b341'; ctx.beginPath(); ctx.arc(X1(u0), Y1(Math.max(-1, Math.min(1, u1))), 3.5, 0, 7); ctx.fill(); }
+  labels.forEach(box);
+  ctx.fillStyle = '#e3b341'; ctx.font = '13px system-ui'; ctx.fillText('sticking hits', 80, 48);
+  const [X2, Y2] = axes(ctx, 520, 30, 340, 340, [0, 1.6], [-0.1, 0.3], 'slip ratio |u_t| / |u_n|', 'P_t / P_n', [0, 0.4, 0.8, 1.2, 1.6], [-0.1, 0, 0.1, 0.2, 0.3]);
+  ctx.fillStyle = 'rgba(240,96,90,0.12)'; ctx.fillRect(520, Y2(0.111), 340, Y2(0.054) - Y2(0.111));
+  ctx.strokeStyle = '#e6e9ec'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(520, Y2(0.082)); ctx.lineTo(860, Y2(0.082)); ctx.stroke();
+  for (const [sl, x, , , , r] of REG) if (sl && x <= 1.6) { ctx.fillStyle = '#f0605a'; ctx.beginPath(); ctx.arc(X2(x), Y2(Math.max(-0.1, Math.min(0.3, r))), 3.5, 0, 7); ctx.fill(); }
+  box(['μ = 0.082 (median), band: quartiles', X2(0.55), Y2(0.25), '#e6e9ec']);
+  ctx.fillStyle = '#f0605a'; ctx.font = '13px system-ui'; ctx.fillText('sliding hits', 530, 48);
+}
+function redraw() { drawE(); drawPred(); drawYaw(); drawSpin(); drawReg(); }
 
 // ---------- coefficient boxes ----------
-const box = { E0: 'iE0', K: 'iK', MU: 'iMU', ET: 'iET', Q: 'iQ' };
+const box = { E0: 'iE0', MU: 'iMU', ET: 'iET', Q: 'iQ' };
 function coeffs() {
   const c = {}; for (const [k, id] of Object.entries(box)) c[k] = parseFloat(document.getElementById(id).value);
   if (Object.values(c).some(Number.isNaN)) return;
   setCoeffs(c);
-  document.getElementById('lCoef').innerHTML = `e<sub>n</sub>(1 m/s) = ${eOf(1).toFixed(3)}, e<sub>n</sub>(2 m/s) = ${eOf(2).toFixed(3)}<br>m = ${(1000 * Q * MR).toFixed(1)} g with m<sub>H</sub> = ${(1000 * MR).toFixed(1)} g`;
+  document.getElementById('lCoef').innerHTML = `m = ${(1000 * Q * MR).toFixed(1)} g with m<sub>H</sub> = ${(1000 * MR).toFixed(1)} g`;
   redraw();
 }
 function load(c) { for (const [k, id] of Object.entries(box)) document.getElementById(id).value = +c[k].toFixed(4); coeffs(); }
 Object.values(box).forEach(id => document.getElementById(id).addEventListener('input', coeffs));
 document.getElementById('bFit').addEventListener('click', () => load(FIT));
 document.getElementById('bHits').addEventListener('click', () => load(HITS_FIT));
-document.getElementById('bMu0').addEventListener('click', () => load({ E0, K, MU: 0, ET, Q }));
+document.getElementById('bMu0').addEventListener('click', () => load({ E0, MU: 0, ET, Q }));
 load(FIT);
 
 // ---------- navigation ----------
-const slides = [...document.querySelectorAll('.slide')]; let cur = 0;
+const slides = [...document.querySelectorAll('.slide:not(.hidden)')]; let cur = 0;
 function show(i) { cur = Math.max(0, Math.min(slides.length - 1, i)); slides.forEach((s, j) => s.classList.toggle('on', j === cur)); document.getElementById('pg').textContent = (cur + 1) + ' / ' + slides.length; }
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(cur + 1); if (['ArrowLeft', 'PageUp'].includes(e.key)) show(cur - 1); });
 addEventListener('click', e => { if (e.target.closest('input,button,label,details')) return; show(cur + (e.clientX > innerWidth / 2 ? 1 : -1)); });
