@@ -41,12 +41,12 @@ Then, on the lab PC:
 ./holohover radxa qemu              # once per boot of the lab PC: lets docker build arm64 images (QEMU)
 ./holohover radxa build             # cross-build the image (slow the first time, cached afterwards)
 ./holohover radxa setup h3          # send the image to h3 (registry on the lab PC) and copy src/ to it
-./holohover radxa setup h3 --update # only copy the changed src/ files
+./holohover radxa setup h3 --update # only re-sync src/ (rsync: changed files only)
 ./holohover radxa start h3          # run the flight controller (RADXA_LAUNCH); run it again to restart
 ./holohover radxa logs h3           # follow its output; also: status, shell, stop
 ```
 
-On the Radxa, `setup` creates `~/holohover-<distro>/` with three folders: `src/` (the copy), `data/` (ROS logs) and `docker/`, which holds the onboard compose file ([`docker/radxa/docker-compose.onboard.yml`](docker/radxa/docker-compose.onboard.yml)) and a `.env` with the hovercraft name, image, discovery server and launch. `start`/`stop` run `docker compose up -d`/`down` in that `docker/` folder, so on the robot itself `cd ~/holohover-lyrical/docker && docker compose up -d` does the same. The compose file mounts the copied `holohover_utils/config` and `launch` over the ones installed in the image: after a config or launch edit, `setup --update` and `start` are enough. Code changes (C++ or Python nodes) need `build` and a full `setup`.
+On the Radxa, `setup` creates `~/holohover-<distro>/` with three folders: `src/` (the copy), `data/` (ROS logs) and `docker/`, which holds the onboard compose file ([`docker/radxa/docker-compose.onboard.yml`](docker/radxa/docker-compose.onboard.yml)) and a `.env` with the hovercraft name, image, discovery server and launch. `start`/`stop` run `docker compose up -d`/`down` in that `docker/` folder, so on the robot itself `cd ~/holohover-lyrical/docker && docker compose up -d` does the same. The compose file mounts the copied `src/` at `/root/ros2_ws/src/holohover`, so you can edit files on the robot or try a small `colcon build` in the container (`./holohover radxa shell h3`; lost when the container is recreated, and heavy packages like `holohover_common` run out of memory on the Radxa). The image is compiled with `--symlink-install`, so its installed config, launch and Python files are links into that mounted `src/`: after editing them, `setup --update` and `start` are enough. C++ changes and new files for good need `build` and a full `setup`.
 
 Hovercraft IPs, user, launch file, lab PC IP and registry port are set in `docker/.env` (`RADXA_*`, `LAB_PC_IP`, `REGISTRY_PORT`). Also once per Radxa (besides `ssh-copy-id`): add `"insecure-registries": ["<LAB_PC_IP>:5000"]` to `/etc/docker/daemon.json` (or use `./holohover radxa setup --no-registry`, which sends the whole image over ssh).
 

@@ -363,7 +363,7 @@ def radxa_send_image(env, hosts, args):
 
 
 def radxa_dir(env):
-    """Folder on the Radxa (under $HOME) with the copied sources (src/) and the ROS logs (data/)."""
+    """Folder on the Radxa (under $HOME): copied sources (src/), compose file + .env (docker/), ROS logs (data/)."""
     return "$HOME/" + env.get("RADXA_DIR", f"holohover-{env.get('ROS_DISTRO', 'lyrical')}")
 
 
@@ -380,7 +380,7 @@ def radxa_onboard_env(env, name):
 
 
 def radxa_sync_src(env, hosts, args):
-    """Copies src/ of this checkout (rsync: only changed files), the onboard compose file and its .env."""
+    """Copies src/ (rsync: only changed files), the onboard compose file and its .env."""
     user = env.get("RADXA_USER", "ubuntu")
     root = radxa_dir(env)
     rel_root = root.removeprefix("$HOME/")  # rsync destinations are relative to the remote home
@@ -395,7 +395,7 @@ def radxa_sync_src(env, hosts, args):
                       f"{user}@{ip}:{rel_root}/docker/docker-compose.yml"], None),
             (ssh_cmd(env, ip, f"cat > {root}/docker/.env"), radxa_onboard_env(env, name)),
         ]
-        print(f"[{name}] copying src/ and docker/ (docker-compose.yml, .env) to {ip}:{root}")
+        print(f"[{name}] copying src/ and docker/ (compose, .env) to {ip}:{root}")
         for cmd, stdin in steps:
             if args.dry_run:
                 print(subprocess.list2cmdline(cmd) + (f" <<< {stdin!r}" if stdin else ""))
@@ -405,8 +405,8 @@ def radxa_sync_src(env, hosts, args):
 
 def radxa_setup(env, args):
     """Makes the Radxas ready to run: the image built on this PC (with the compiled workspace), src/ and the
-    onboard compose file. It mounts the config/ and launch/ folders of the copied src/ over the installed
-    ones, so after a config or launch edit --update (re-copy src/) and a restart are enough, no image rebuild."""
+    onboard compose file, which mounts src/ in the container. The image is built with --symlink-install, so its
+    installed config/launch/python files point into that src/: after editing them, --update and a restart."""
     hosts = radxa_hosts(env, args.hovercrafts)
     if not args.update:
         radxa_send_image(env, hosts, args)
@@ -491,7 +491,7 @@ on the lab PC (qemu once per boot, build after C++ changes or new files: the wor
   ./holohover radxa build             # cross-build the image (slow the first time, cached afterwards)
   ./holohover radxa setup h3          # send the image to h3 (registry on this PC) and copy src/ to it
   ./holohover radxa setup             # same for every hovercraft
-  ./holohover radxa setup h3 --update # only copy the changed src/ files: launch, config and python edits
+  ./holohover radxa setup h3 --update # only re-sync src/ (changed files), not the image
 
 experiment:
   ./holohover up                      # discovery server etc. on the lab PC
@@ -520,7 +520,7 @@ the registry, the lab PC address in /etc/docker/daemon.json "insecure-registries
     b.add_argument("--pull", action="store_true", help="Pull a newer version of the base ROS image")
     action("push", "Push the image to the registry on this PC (starts the registry if needed)")
     u = action("setup", "Send the image from this PC to the Radxas and copy src/ to them", "many")
-    u.add_argument("--update", action="store_true", help="Only copy the changed src/ files, not the image")
+    u.add_argument("--update", action="store_true", help="Only re-sync src/ (changed files), not the image")
     u.add_argument("--no-registry", action="store_true", help="Send the whole image over ssh (docker save | load)")
     s = action("start", "Start the onboard container (RADXA_LAUNCH) on the Radxas", "many")
     s.add_argument("--launch", help='Launch instead of RADXA_LAUNCH: "<package> <file> [args]", {name} = hovercraft')

@@ -45,19 +45,20 @@ COPY docker/scripts/setup.bash /root/setup.bash
 RUN chmod +x /usr/local/bin/holohover-entrypoint \
     && echo "source /root/setup.bash" >> /root/.bashrc
 
-# Onboard packages and their dependencies (RADXA_PACKAGES in docker/.env). Plain install, build/ and log/ are
-# dropped. Configs are not frozen here: `./holohover radxa start` mounts the config/ and launch/ folders that
-# `radxa setup [--update]` copies to the Radxa over install/<pkg>/share/<pkg>/. Code changes need `radxa build`.
+# Onboard packages and their dependencies (RADXA_PACKAGES in docker/.env). --symlink-install: config, launch and
+# python files in install/ are links into src/holohover, where the onboard compose file mounts the src/ that
+# `radxa setup [--update]` copies to the Radxa, so those edits need no image rebuild. build/ stays (installed
+# python packages link into it), only the object files are dropped to keep the image small.
 ARG RADXA_PACKAGES
 ARG COLCON_WORKERS
 WORKDIR /root/ros2_ws
 COPY src src/holohover
 RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
-    && MAKEFLAGS="-j${MAKE_JOBS}" colcon build \
+    && MAKEFLAGS="-j${MAKE_JOBS}" colcon build --symlink-install \
         --parallel-workers ${COLCON_WORKERS} \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
         --packages-up-to ${RADXA_PACKAGES} \
-    && rm -rf build log
+    && find build -name '*.o' -delete && rm -rf log
 
 WORKDIR /root/data
 ENTRYPOINT ["/usr/local/bin/holohover-entrypoint"]

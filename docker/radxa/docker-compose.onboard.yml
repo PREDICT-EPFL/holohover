@@ -23,9 +23,5 @@ services:
       ROS_LOG_DIR: /root/data/ros_log
     volumes:
       - ../data:/root/data
-      # The copied configs and launch files over the ones installed in the image: after an edit,
-      # `./holohover radxa setup --update` + `start` is enough, no image rebuild.
-      # (holohover_utils is the only onboard package with config/ or launch/)
-      - ../src/holohover_utils/config:/root/ros2_ws/install/holohover_utils/share/holohover_utils/config
-      - ../src/holohover_utils/launch:/root/ros2_ws/install/holohover_utils/share/holohover_utils/launch
+      - ../src:/root/ros2_ws/src/holohover
     command: ros2 launch ${RADXA_LAUNCH:?run ./holohover radxa setup}
