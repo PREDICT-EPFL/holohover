@@ -36,10 +36,11 @@ _SHOT_MPC_KEYS = {
     "v_min": "v_min", "eps": "eps", "delta": "delta", "t_clear": "t_clear", "t_react": "t_react",
     "t_ref": "t_ref", "T_ref": "T_ref",
     "w_u": "weights.w_u", "w_du": "weights.w_du", "w_t": "weights.w_t", "w_T": "weights.w_T",
-    "w_a": "weights.w_a", "w_slack": "weights.w_slack",
+    "w_a": "weights.w_a", "w_slack": "weights.w_slack", "w_regime": "weights.w_regime",
+    "w_wall": "weights.w_wall", "wall_clearance": "wall_clearance",
     "outer_hz": "rates.outer_hz", "inner_hz": "rates.inner_hz", "t_commit": "t_commit",
     "t_stop_replan": "t_stop_replan", "plan_expiry": "plan_expiry", "contact_cooldown": "contact_cooldown",
-    "sigma_init": "sigma_init", "n_tf_seeds": "n_tf_seeds",
+    "sigma_init": "sigma_init", "n_tf_seeds": "n_tf_seeds", "spin_gate": "spin_gate",
     "max_iter": "fatrop.max_iter", "tol": "fatrop.tol", "valid_tol": "fatrop.valid_tol",
 }
 
@@ -47,8 +48,8 @@ _SHOT_MPC_KEYS = {
 # holohover_utils/config/common/shot_planner_config.yaml: no defaults in the code.
 PARAMETERS = (
     "table.width", "table.height", "table.goal_width", "table.friction", "table.restitution",
-    "table.wall_inset",
-    "robot.mass", "robot.radius", "robot.force_max", "puck.mass", "puck.radius",
+    "table.wall_friction", "table.wall_tangential_restitution", "table.wall_inset",
+    "robot.mass", "robot.radius", "robot.force_max", "puck.mass", "puck.radius", "puck.friction",
     *("shot_mpc." + key for key in _SHOT_MPC_KEYS.values()),
 )
 
@@ -59,8 +60,11 @@ class ShotParams:
     X: float  # table length
     W: float  # table width
     h: float  # goal half-width
-    gamma: float  # viscous friction, same for robot and puck
-    e_w: float  # wall restitution: a puck bounce reverses the normal velocity scaled by e_w, keeps the tangential one
+    gamma: float  # viscous friction of the robot (its double integrator: planner and tracker)
+    gamma_p: float  # viscous friction of the puck in free flight
+    e_w: float  # wall normal restitution: a puck bounce reverses the normal velocity scaled by e_w
+    mu_w: float  # wall Coulomb friction (simulator friction_restitution model, 0: tangential velocity kept)
+    e_t_w: float  # wall tangential restitution (friction_restitution model)
     m_R: float
     I_R: float
     r_R: float
@@ -74,12 +78,14 @@ class ShotParams:
     K: int
     e: float  # robot-puck restitution
     mu: float  # robot-puck Coulomb friction
+    spin_gate: float  # rad/s: measured puck and robot spins in the impact, |w| above it taken as 0 (0: spin off)
     goal_margin: float
     v_min: float
     eps: float
     delta: float
     t_clear: float  # post-impact wall clearance time of the robot (0 disables)
     t_react: float  # post-impact delay before the robot brakes, for the midline stop row
+    wall_clearance: float  # m, soft: the robot's edge at least this far from the walls' faces (the real table's rim)
     t_ref: float
     T_ref: float
     # Weights of the cost terms A-E (Section 5) and of the soft-constraint slacks
@@ -89,6 +95,8 @@ class ShotParams:
     w_T: float
     w_a: float
     w_slack: float
+    w_regime: float  # slack of the wall-regime rows (sliding forward at every bounce)
+    w_wall: float  # 1/m, L1 slack of the wall-clearance rows, per node
     # Closed loop
     outer_hz: float
     inner_hz: float
@@ -112,7 +120,10 @@ class ShotParams:
             W=p["table.height"] - 2 * p["table.wall_inset"],
             h=0.5 * p["table.goal_width"],
             gamma=p["table.friction"],
+            gamma_p=p["puck.friction"],
             e_w=p["table.restitution"],
+            mu_w=p["table.wall_friction"],
+            e_t_w=p["table.wall_tangential_restitution"],
             m_R=p["robot.mass"],
             I_R=0.5 * p["robot.mass"] * p["robot.radius"] ** 2,
             r_R=p["robot.radius"],
@@ -138,6 +149,11 @@ class ShotParams:
     @property
     def h_eff(self):
         return self.h - self.r_p - self.goal_margin
+
+    @property
+    def c_w(self):
+        """Tangential speed a sliding wall bounce removes per unit normal speed (model.wall_bounce)."""
+        return (1 + self.e_t_w) * self.mu_w * (1 + self.e_w)
 
     @property
     def kappa(self):

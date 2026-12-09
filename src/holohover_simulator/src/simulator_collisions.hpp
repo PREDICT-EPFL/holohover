@@ -6,12 +6,12 @@
 // Model of each contact, node parameters wall_collision_model and hovercraft_collision_model (config/*.yaml):
 //   box2d:                Box2D's own contact solver with the fixture values
 //   elastic:              v_n' = -e v_n, tangential velocity and spin unchanged
-//   friction_restitution: independent friction-restitution impact (normal restitution e_n, Coulomb friction mu,
+//   walton:               Walton impact (normal restitution e_n, Coulomb friction mu,
 //                         tangential restitution e_t), the model fitted by identification/ (see model.py there)
 //
 // The same impact law serves both contacts: it is solved in the frame of the surface that is hit, moving with the
 // velocity of its contact point (zero for a wall). There the hovercraft is a stationary wall and the puck carries
-// all the energy; the hovercraft (~100x heavier than the 3.85 g puck) gets the opposite impulse back.
+// all the energy; the hovercraft (~6x heavier than the 23.8 g puck) gets the opposite impulse back.
 
 #include <box2d/box2d.h>
 #include <rclcpp/rclcpp.hpp>
@@ -21,23 +21,23 @@
 #include <stdexcept>
 #include <string>
 
-enum class CollisionModel { box2d, elastic, friction_restitution };
+enum class CollisionModel { box2d, elastic, walton };
 
 struct CollisionParams {
     CollisionModel model = CollisionModel::elastic;
     double restitution = 0.9;                // elastic
-    double e_n = 0.85, mu = 0.2, e_t = 0.3;  // friction_restitution
+    double e_n = 0.85, mu = 0.2, e_t = 0.3;  // walton
 };
 
 inline CollisionModel parse_collision_model(const std::string &model)
 {
     if (model == "box2d") return CollisionModel::box2d;
     if (model == "elastic") return CollisionModel::elastic;
-    if (model == "friction_restitution") return CollisionModel::friction_restitution;
-    throw std::invalid_argument("collision model must be box2d, elastic or friction_restitution, not '" + model + "'");
+    if (model == "walton") return CollisionModel::walton;
+    throw std::invalid_argument("collision model must be box2d, elastic or walton, not '" + model + "'");
 }
 
-// Parameters <contact>_collision_model, elastic.<contact>.restitution, friction_restitution.<contact>.{e_n,mu,e_t}
+// Parameters <contact>_collision_model, elastic.<contact>.restitution, walton.<contact>.{e_n,mu,e_t}
 inline CollisionParams load_collision_params(rclcpp::Node &node, const std::string &contact,
                                              const std::string &default_model, double default_restitution)
 {
@@ -45,25 +45,39 @@ inline CollisionParams load_collision_params(rclcpp::Node &node, const std::stri
     const auto model = node.declare_parameter<std::string>(contact + "_collision_model", default_model);
     c.model = parse_collision_model(model);
     c.restitution = node.declare_parameter<double>("elastic." + contact + ".restitution", default_restitution);
-    c.e_n = node.declare_parameter<double>("friction_restitution." + contact + ".e_n", c.e_n);
-    c.mu = node.declare_parameter<double>("friction_restitution." + contact + ".mu", c.mu);
-    c.e_t = node.declare_parameter<double>("friction_restitution." + contact + ".e_t", c.e_t);
+    c.e_n = node.declare_parameter<double>("walton." + contact + ".e_n", c.e_n);
+    c.mu = node.declare_parameter<double>("walton." + contact + ".mu", c.mu);
+    c.e_t = node.declare_parameter<double>("walton." + contact + ".e_t", c.e_t);
     RCLCPP_INFO(node.get_logger(), "Puck-%s collision model: %s", contact.c_str(), model.c_str());
     return c;
 }
 
 // Velocity v and spin w of the puck after an impact, v relative to the surface that is hit. n: surface normal
 // towards the puck, r: puck radius, kappa = I / (m r^2). Same law as impact() in identification/model.py
-inline void friction_restitution_impact(b2Vec2 &v, float &w, b2Vec2 n, float r, float kappa, const CollisionParams &c)
+inline void walton_impact(b2Vec2 &v, float &w, b2Vec2 n, float r, float kappa, const CollisionParams &c)
 {
     const b2Vec2 t(-n.y, n.x);  // z x n
     const float vn = b2Dot(v, n), vt = b2Dot(v, t);
     if (vn >= 0) return;
-    const float ut = vt - r * w;  // slip of the contact point
-    const float friction = std::min(std::abs(ut), float(c.mu * (1 + c.e_n) * -vn * (1 + kappa) / kappa));
-    const float du = -std::copysign(1.0f, ut) * float(1 + c.e_t) * friction;
-    v = float(-c.e_n * vn) * n + (vt + kappa / (1 + kappa) * du) * t;
-    w -= du / (r * (1 + kappa));
+
+    // slip of the contact point: (u_t)
+    const float slip = vt - r * w;  
+
+    // Largest change of slip Coulomb friction can produce: mu * P_n / m_t  [m/s]
+    const float coulomb_slip_limit = float(c.mu * (1 + c.e_n) * -vn * (1 + kappa) / kappa);
+    // Stick: friction stops the slip completely (|slip|). Slide: friction runs out first.
+    const float slip_reduction = std::min(std::abs(slip), coulomb_slip_limit);
+
+    // if (1 + c.e_t) * abs(slip) <= coulomb_slip_limit
+    //      STICK: friction is strong enough to stop the slip completely
+    // else
+    //      SLIDE: friction runs out first, so it removes only what it can
+
+    // Change of slip over the impact: Delta U_t = P_t / m_t  [m/s]
+    const float du = -std::copysign(1.0f, slip) * float(1 + c.e_t) * slip_reduction;
+
+    v = float(-c.e_n * vn) * n + (vt + kappa / (1 + kappa) * du) * t; // v_t' = v_t + P_t/m 
+    w -= du / (r * (1 + kappa));                                      // w' = w - R*P_t/I
 }
 
 // Bounce of the puck on a surface with normal n (towards the puck) whose contact point moves with surface_v.
@@ -79,16 +93,26 @@ inline b2Vec2 bounce_puck(b2Body *puck, b2Vec2 n, b2Vec2 surface_v, const Collis
         v -= float(1 + c.restitution) * vn * n;
     } else {
         const float r = puck->GetFixtureList()->GetShape()->m_radius;
-        friction_restitution_impact(v, w, n, r, puck->GetInertia() / (puck->GetMass() * r * r), c);
+        walton_impact(v, w, n, r, puck->GetInertia() / (puck->GetMass() * r * r), c);
     }
     puck->SetLinearVelocity(v + surface_v);
     puck->SetAngularVelocity(w);
     return puck->GetMass() * (v + surface_v - v0);
 }
 
+// The real puck: weighed 2026-12-01. Its restitution in the box2d model (the hovercraft-puck contact, whose fixture
+// has 0: Box2D takes the larger) gives the impact gain kappa = (1 + e) m_R / (m_R + m_p) = 1.384 fitted on the real
+// shots (2026-11-30) with the 146.3 g hovercraft, the planner's (shot_planner_config.yaml: 25 g, e 0.62).
+// Before 2026-12-02: density 1 kg/m^2 (3.85 g) and restitution 0.8, kappa 1.75.
+constexpr float PUCK_MASS = 0.0238f;        // kg
+constexpr float PUCK_RESTITUTION = 0.61f;
+// Linear damping (Box2D: v /= 1 + h c per step, ~ exp(-c t)): the real puck's viscous friction, fitted 2026-12-02 on
+// 309 free glides of 11 real bags, 0.024 +- 0.003 1/s (shot_planner_config.yaml puck.friction). Was 0.4.
+constexpr float PUCK_LINEAR_DAMPING = 0.024f;
+
 // Puck body of the simulator (fixture values of the box2d model), at rest at `position`
 inline b2Body *create_puck(b2World &world, b2Vec2 position, float radius,
-                           float linear_damping = 0.4f, float angular_damping = 0.5f)
+                           float linear_damping = PUCK_LINEAR_DAMPING, float angular_damping = 0.5f)
 {
     b2BodyDef def;
     def.type = b2_dynamicBody;
@@ -100,9 +124,9 @@ inline b2Body *create_puck(b2World &world, b2Vec2 position, float radius,
     shape.m_radius = radius;
     b2FixtureDef fixture;
     fixture.shape = &shape;
-    fixture.density = 1.0f;
+    fixture.density = PUCK_MASS / (b2_pi * radius * radius);
     fixture.friction = 0.02f;
-    fixture.restitution = 0.8f;
+    fixture.restitution = PUCK_RESTITUTION;
     // Restitution at every impact speed. Box2D's default restitutionThreshold (1 m/s, its guard against jitter in
     // resting contacts) made the hovercraft-puck contacts under 1 m/s fully inelastic (e = 0). A contact takes the
     // smaller threshold of its two fixtures, so this one covers them all.
@@ -140,7 +164,7 @@ public:
         hovercraft_collided_pub_ = node_->create_publisher<std_msgs::msg::Bool>("hovercraft_collided", 10);
     }
 
-    // elastic / friction_restitution: the bounce is set in BeginContact, Box2D only keeps the bodies apart
+    // elastic / walton: the bounce is set in BeginContact, Box2D only keeps the bodies apart
     void PreSolve(b2Contact *contact, const b2Manifold *) override {
         const Puck p(contact);
         if (p.params(*this) && p.params(*this)->model != CollisionModel::box2d) {

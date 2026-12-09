@@ -1,0 +1,11 @@
+# Yaw test C1 (2026-11-30): C0 + damp the yaw rate instead of holding a heading.
+# cp over control_plan_real.yaml before a block (see the test instructions).
+/**:
+  ros__parameters:
+    defence:
+      kp: [8.0, 8.0, 6.0]      # 1/s^2
+      kd: [5.0, 5.0, 4.0]      # 1/s
+    tracker:
+      Q:   [1.0e4, 1.0e4, 0.0, 1.0e2, 1.0e2, 1.0]   # yaw angle weight 0: heading free, rate damped
+      Q_f: [1.0e6, 1.0e6, 0.0, 1.0e4, 1.0e4, 1.0]
+      R:   [0.01, 0.01, 12.0]                        # gentle yaw-rate damping (~2-4 1/s)
