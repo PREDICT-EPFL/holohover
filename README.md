@@ -46,7 +46,7 @@ Then, on the lab PC:
 ./holohover radxa logs h3           # follow its output; also: status, shell, stop
 ```
 
-The image is compiled with `--symlink-install` and `start` mounts the copied `src/` over its sources, so edits to existing launch, config and Python files only need `setup --update` and a restart. C++ changes and new files need `build` and a full `setup`. On the Radxa the copy lives in `~/holohover-<distro>/src`, ROS logs in `~/holohover-<distro>/data`.
+On the Radxa, `setup` creates `~/holohover-<distro>/` with three folders: `src/` (the copy), `data/` (ROS logs) and `docker/`, which holds the onboard compose file ([`docker/radxa/docker-compose.onboard.yml`](docker/radxa/docker-compose.onboard.yml)) and a `.env` with the hovercraft name, image, discovery server and launch. `start`/`stop` run `docker compose up -d`/`down` in that `docker/` folder, so on the robot itself `cd ~/holohover-lyrical/docker && docker compose up -d` does the same. The compose file mounts the copied `holohover_utils/config` and `launch` over the ones installed in the image: after a config or launch edit, `setup --update` and `start` are enough. Code changes (C++ or Python nodes) need `build` and a full `setup`.
 
 Hovercraft IPs, user, launch file, lab PC IP and registry port are set in `docker/.env` (`RADXA_*`, `LAB_PC_IP`, `REGISTRY_PORT`). Also once per Radxa (besides `ssh-copy-id`): add `"insecure-registries": ["<LAB_PC_IP>:5000"]` to `/etc/docker/daemon.json` (or use `./holohover radxa setup --no-registry`, which sends the whole image over ssh).
 
