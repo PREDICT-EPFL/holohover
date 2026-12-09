@@ -153,13 +153,26 @@ def run(rec, seg_yaml, cfg, verbose=1):
         xx[free] = xf
         return pr.residuals(xx)
 
-    r1 = least_squares(sub, x[free], jac_sparsity=pr.sparsity(False).tocsr()[:, np.flatnonzero(free)], x_scale="jac",
-                       loss=f["loss"], f_scale=f["f_scale"], max_nfev=f["max_nfev"], verbose=verbose)
+    r1 = least_squares(
+        sub,                                                                # Get residuals of initial states
+        x[free],                                                            # Decision variables: initial states only
+        jac_sparsity=pr.sparsity(False).tocsr()[:, np.flatnonzero(free)],   # Jacobian helper for only the free variables
+        x_scale="jac",                                                      # Reformulate the problem with scale and update the scale each iteration using the jacobian of the problem
+        loss=f["loss"],                                                     # rho(z) = 2 * ((1 + z)**0.5 - 1). usually robust
+        f_scale=f["f_scale"],                                               # Value of soft margin between inlier and outlier residuals, default is 1.0
+        max_nfev=f["max_nfev"],                                             # maximum number of function evaluations 
+        verbose=verbose
+    )
     x[free] = r1.x
     print(f"stage 1 (initial states): cost {r1.cost:.4g}")
     # stage 2: everything
-    res = least_squares(pr.residuals, x, jac_sparsity=pr.sparsity(True), bounds=(lo, hi), x_scale="jac",
-                        loss=f["loss"], f_scale=f["f_scale"], max_nfev=f["max_nfev"], verbose=verbose)
+    res = least_squares(
+        pr.residuals,                                                       # Get residuals of all the variables
+        x,                                                                  # Optimization for all the variables
+        bounds=(lo, hi),                                                    # Limits for the parameters set it on config
+        jac_sparsity=pr.sparsity(True),                                     # Jacobian helper considering all the variables
+        x_scale="jac", loss=f["loss"], f_scale=f["f_scale"], max_nfev=f["max_nfev"], verbose=verbose # Same as stage 1             
+    )
     print(f"stage 2 (all): cost {res.cost:.4g}, {res.message} ({time.time() - t_start:.0f} s)")
     return pr, res
 

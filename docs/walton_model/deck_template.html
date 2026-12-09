@@ -1,0 +1,151 @@
+<!doctype html>
+<!--
+  Template for the docs/walton_model/ slide decks (see puck_stick_vs_slide.html, puck_robot_impact.html).
+  Copy it, rename it, replace the example slides. One self-contained file: no external CSS/JS/fonts.
+
+  Notation: docs/puck_collision_models.md section 1. Never invent symbols. The second slide
+  of this file restates it; keep it in your deck or link to it.
+
+  Known problems (all hit while building the impact decks):
+  1. <sub> inside a flex container breaks onto its own line ("ω" / "H" / rest). Here <label> is a
+     plain block, so a label can hold text with <sub>. If you make something display:flex, wrap its
+     text in a single <span>. The two older decks still use flex labels: there, check with
+     grep -n -E "<label>[^<]*<sub>" and wrap every hit.
+  2. Canvas text cannot do subscripts. Write them with an underscore, the same symbol as in HTML:
+     'u_t', 'ω_H', 'M_t|u_t|'. Never 'u-t', 'ut' or a different letter.
+  3. Slide numbers: the counter at the bottom is the page index. Do not type numbers in <h2>; nav()
+     prefixes them, so "5 ·" on the slide and "5 / N" in the counter always agree.
+  4. Show computed values with toFixed(); a ratio like 0.0238 / 0.1445 otherwise prints 0.16470588...
+  5. Every number in the prose needs a source (results/hits yaml, findings file). Put it in a constant
+     with a comment naming the source, and say on the slide when a curve is a sketch, not data.
+  6. Interactive state shared between slides: one getter (state()), and every drawing hangs off redraw().
+     Animated scenes restart when their state changes (key compare in the scene loop).
+  7. Click-to-navigate must ignore controls: the handler skips input, button, label, details.
+  8. Before handing over, run the script under node: extract it and `node --check`, then open the
+     page once in a browser (layout cannot be checked from node).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TITLE</title>
+<style>
+  :root { --bg:#101418; --fg:#e6e9ec; --dim:#8b949e; --stick:#e3b341; --slide:#f0605a; --ok:#56d364;
+          --v:#58a6ff; --hover:#3fb9a6; --spin:#d2a8ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; overflow:hidden; }
+  .slide { display:none; height:100vh; padding:28px 48px 64px; flex-direction:column; gap:14px; }
+  .slide.on { display:flex; }
+  h1 { margin:0; font-size:30px; } h2 { margin:0; font-size:24px; }
+  p, li { color:#c9d1d9; margin:0; max-width:1100px; }
+  ul { margin:0; padding-left:22px; display:flex; flex-direction:column; gap:6px; }
+  .row { display:flex; gap:24px; align-items:flex-start; flex:1; min-height:0; }
+  canvas { background:#0b0f13; border:1px solid #21262d; border-radius:8px; }
+  .panel { min-width:300px; max-width:380px; display:flex; flex-direction:column; gap:10px; font-variant-numeric:tabular-nums; }
+  .badge { display:inline-block; padding:2px 12px; border-radius:12px; font-weight:600; color:#111; }
+  .stick { background:var(--stick); } .slidec { background:var(--slide); }
+  table { border-collapse:collapse; } td, th { padding:2px 12px 2px 0; text-align:left; vertical-align:top; }
+  td:first-child { color:var(--dim); } th { color:var(--fg); font-weight:600; }
+  /* block, not flex: a flex label puts every <sub> on its own line (problem 1) */
+  label { display:block; color:var(--dim); font-size:14px; }
+  label input[type=range] { display:block; width:280px; }
+  button { background:#21262d; color:var(--fg); border:1px solid #30363d; border-radius:6px; padding:4px 10px; cursor:pointer; }
+  button:hover { background:#30363d; }
+  .nav { position:fixed; bottom:14px; left:0; right:0; text-align:center; color:var(--dim); font-size:14px; }
+  .k { color:var(--fg); }
+  .eq { background:#161b22; border-left:3px solid #30363d; border-radius:4px; padding:14px 30px;
+        font:26px/1.7 'Cambria Math', 'STIX Two Math', Georgia, serif; color:var(--fg); }
+  code { background:#161b22; padding:1px 5px; border-radius:4px; }
+  .note { color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <h1>TITLE</h1>
+  <p>One sentence: data, date, what the deck shows. Source files in <code>code</code>.</p>
+  <ul>
+    <li>Main result, with its number and uncertainty.</li>
+    <li>What the model does not capture.</li>
+  </ul>
+  <p class="note">← → or click to change slides.</p>
+</section>
+
+<section class="slide">
+  <h2>Notation</h2>
+  <div class="row">
+    <div class="panel" style="max-width:none">
+      <p>From <code>docs/puck_collision_models.md</code> §1. Puck quantities have no subscript; hovercraft quantities carry <b>H</b>.</p>
+      <table>
+        <tr><th>symbol</th><th>meaning</th></tr>
+        <tr><td>m, r, I = κmr²</td><td>puck mass, radius, inertia (κ = 1/2, uniform disk)</td></tr>
+        <tr><td>v, ω</td><td>puck velocity and spin (counter-clockwise positive)</td></tr>
+        <tr><td>m<sub>H</sub>, r<sub>H</sub>, I<sub>H</sub> = κ<sub>H</sub>m<sub>H</sub>r<sub>H</sub>², v<sub>H</sub>, ω<sub>H</sub></td><td>the same for the hovercraft</td></tr>
+        <tr><td>n</td><td>unit contact normal towards the puck (into the table for a wall, hovercraft → puck for a hit)</td></tr>
+        <tr><td>t = ẑ × n</td><td>unit tangent</td></tr>
+        <tr><td>u<sub>n</sub>, u<sub>t</sub></td><td>velocity of the puck's contact point relative to the other body's, along n and t. u<sub>n</sub> &lt; 0 while approaching; u<sub>t</sub> is the slip</td></tr>
+        <tr><td>P<sub>n</sub>, P<sub>t</sub></td><td>normal and tangential impulse on the puck (the other body gets the opposite)</td></tr>
+        <tr><td>M<sub>n</sub>, M<sub>t</sub></td><td>effective masses at the contact. Wall: M<sub>n</sub> = m, M<sub>t</sub> = m/3. Hit: 1/M<sub>n</sub> = 1/m + 1/m<sub>H</sub>, 1/M<sub>t</sub> = (1+1/κ)/m + (1+1/κ<sub>H</sub>)/m<sub>H</sub></td></tr>
+        <tr><td>e<sub>n</sub>, μ, e<sub>t</sub></td><td>normal restitution, Coulomb friction, tangential restitution (Walton)</td></tr>
+        <tr><td>x′, Δx = x′ − x</td><td>value after the impact, change</td></tr>
+      </table>
+      <p>Stick iff M<sub>t</sub>|u<sub>t</sub>| ≤ μP<sub>n</sub>. Sliding hits only show the product μ(1 + e<sub>t</sub>).</p>
+      <p class="note">On canvases, where subscripts are impossible, write u_t, ω_H, M_t|u_t|.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Example: an interactive slide</h2>
+  <div class="row">
+    <canvas id="cEx" width="900" height="440"></canvas>
+    <div class="panel">
+      <label>hovercraft spin ω<sub>H</sub>: <span class="k" id="lWH"></span>
+        <input id="sWH" type="range" min="-15" max="15" step="0.5" value="0"></label>
+      <div id="pEx"></div>
+      <p class="note">Sliders feed state(); every drawing reads state() inside redraw().</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Appendix · Equations</h2>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px">
+    <div class="eq">P<sub>n</sub> = −(1 + e<sub>n</sub>) M<sub>n</sub> u<sub>n</sub></div>
+    <div class="eq">P<sub>t</sub> = −sgn(u<sub>t</sub>) (1 + e<sub>t</sub>) min( M<sub>t</sub>|u<sub>t</sub>| , μ P<sub>n</sub> )</div>
+  </div>
+</section>
+
+<div class="nav"><span id="pg"></span></div>
+
+<script>
+// ---------- constants: every value with its source ----------
+const FIT = { EN: 0.62, MU: 0.07, ET: 0 };   // SOURCE: e.g. findings-robot-puck-impact-2026-11-28.md
+const RH = 0.07;                             // [m] hovercraft radius, identification/config.yaml
+
+// ---------- shared state ----------
+const sWH = document.getElementById('sWH');
+const state = () => ({ wH: +sWH.value });
+
+// ---------- example slide ----------
+function drawEx() {
+  const st = state(), c = document.getElementById('cEx'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#c9d1d9'; ctx.font = '15px system-ui';
+  ctx.fillText('canvas labels use underscores: r_H ω_H = ' + (RH * st.wH).toFixed(2) + ' m/s', 30, 40);
+  document.getElementById('lWH').textContent = st.wH.toFixed(1) + ' rad/s';
+  document.getElementById('pEx').innerHTML = `<table><tr><td>rim speed r<sub>H</sub>ω<sub>H</sub></td><td>${(RH * st.wH).toFixed(2)} m/s</td></tr></table>`;
+}
+function redraw() { drawEx(); }
+sWH.addEventListener('input', redraw);
+
+// ---------- navigation: numbers the <h2> from the page index (problem 3) ----------
+const slides = [...document.querySelectorAll('.slide')]; let cur = 0;
+slides.forEach((s, i) => { const h = s.querySelector('h2'); if (h && !h.dataset.num) { h.dataset.num = 1; h.prepend((i + 1) + ' · '); } });
+function show(i) { cur = Math.max(0, Math.min(slides.length - 1, i)); slides.forEach((s, j) => s.classList.toggle('on', j === cur)); document.getElementById('pg').textContent = (cur + 1) + ' / ' + slides.length; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(cur + 1); if (['ArrowLeft', 'PageUp'].includes(e.key)) show(cur - 1); });
+addEventListener('click', e => { if (e.target.closest('input,button,label,details')) return; show(cur + (e.clientX > innerWidth / 2 ? 1 : -1)); });
+redraw(); show(0);
+</script>
+</body>
+</html>
