@@ -1,0 +1,964 @@
+{
+  "configById": {
+    "3D!table": {
+      "foxglovePanelTitle": "Table (h3 attacks the left goal): EKF h3 (blue) / puck (yellow) solid discs; OptiTrack translucent discs, body axes x y z = red green blue, projected on the table (white ring); unlabelled markers (grey)",
+      "cameraState": {
+        "perspective": true,
+        "distance": 2.599999999994553,
+        "phi": 68.23590909747793,
+        "thetaOffset": -90.34036842151474,
+        "targetOffset": [
+          -0.1406716996109113,
+          0.03038611693144512,
+          4.8636264925666377e-23
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.01,
+        "far": 100
+      },
+      "followMode": "follow-none",
+      "followTf": "world",
+      "scene": {
+        "transforms": {
+          "showLabel": false,
+          "axisSize": 0.1
+        },
+        "meshUpAxis": "z_up"
+      },
+      "transforms": {
+        "frame:world": {
+          "visible": false
+        }
+      },
+      "topics": {
+        "/studio_script/air_hockey": {
+          "visible": true
+        },
+        "/visualization/drone": {
+          "visible": false
+        },
+        "/scene/table": {
+          "visible": false
+        },
+        "/scene/bodies": {
+          "visible": false
+        },
+        "/robot1/plan": {
+          "visible": false
+        },
+        "/puck/prediction": {
+          "visible": false
+        },
+        "/robot2/prediction": {
+          "visible": false
+        },
+        "/puck/trail": {
+          "visible": false
+        },
+        "/shot_mpc/candidates/direct": {
+          "visible": false
+        },
+        "/shot_mpc/candidates/L": {
+          "visible": false
+        },
+        "/shot_mpc/candidates/R": {
+          "visible": false
+        },
+        "/shot_mpc/candidates/LR": {
+          "visible": false
+        },
+        "/shot_mpc/candidates/RL": {
+          "visible": false
+        },
+        "/dial/samples": {
+          "visible": false
+        },
+        "/studio_script/air_hockey_mirror": {
+          "visible": true
+        },
+        "/studio_script/mocap_3d": {
+          "visible": true
+        }
+      },
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {},
+      "synchronize": false
+    },
+    "StateTransitions!plan": {
+      "foxglovePanelTitle": "Chosen sequence (empty: none, defence)",
+      "paths": [
+        {
+          "value": "/h3/plan.label",
+          "timestampMethod": "receiveTime",
+          "customStates": {
+            "type": "discrete",
+            "states": []
+          },
+          "label": "label"
+        }
+      ],
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "xAxisDisplayMethod": "relative"
+    },
+    "Plot!shot_costs": {
+      "foxglovePanelTitle": "Shot costs J*(B) (gap: no valid plan)",
+      "paths": [
+        {
+          "value": "/h3/plan.candidates[0].cost",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "direct"
+        },
+        {
+          "value": "/h3/plan.candidates[1].cost",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "L"
+        },
+        {
+          "value": "/h3/plan.candidates[2].cost",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "R"
+        },
+        {
+          "value": "/h3/plan.candidates[3].cost",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "LR"
+        },
+        {
+          "value": "/h3/plan.candidates[4].cost",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "RL"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240,
+      "maxYValue": 17,
+      "minYValue": 0,
+      "timeWindowMode": "sliding"
+    },
+    "Plot!uq6xxu": {
+      "foxglovePanelTitle": "battery",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/h3/voltage.data",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "01575514-c38c-4c25-ac9b-c8980ee3e406"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240,
+      "timeWindowMode": "sliding",
+      "followingViewWidth": 50
+    },
+    "Plot!h0_velocity": {
+      "foxglovePanelTitle": "h0 position",
+      "paths": [
+        {
+          "value": "/h3/state.state_msg.x",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "state_x",
+          "color": "#f7df71",
+          "id": "352d8417-9a5e-414e-81c3-4d759ddf93fc"
+        },
+        {
+          "value": "/h3/state.state_msg.y",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "state_y",
+          "color": "#5cd6a9",
+          "id": "a120c308-08ca-442b-8588-87b1f22a9ee8"
+        },
+        {
+          "value": "/h3/state.state_msg.yaw",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "state_yaw",
+          "color": "#61cbff",
+          "id": "3249b616-58da-4762-86cc-8b19758bc875"
+        },
+        {
+          "value": "/optitrack/h3_pose_raw_shifted.pose.position.x",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "optitrack_x",
+          "color": "#a395e2",
+          "id": "e9f62c34-4dcf-4701-b744-c6af42db0934"
+        },
+        {
+          "value": "/optitrack/h3_pose_raw_shifted.pose.position.y",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "optitrack_y",
+          "color": "#cad660",
+          "id": "82fe761c-ec42-46bd-aaba-c06a08d2ba29"
+        },
+        {
+          "value": "/optitrack/h3_pose_raw_shifted.pose.position.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "optitrack_z",
+          "color": "#4e98e2",
+          "id": "5a282be4-b26d-49cf-953a-030feb6e7fb4"
+        },
+        {
+          "value": "/optitrack/h3_rpy_shifted.vector.z",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "optitrack_yaw",
+          "color": "#f5774d",
+          "id": "7f0d1757-2ba5-4b82-96e1-15dac5de4a1a"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!48hcjzx": {
+      "foxglovePanelTitle": "h0 velocity [m/s] (EKF)",
+      "paths": [
+        {
+          "value": "/h3/state.state_msg.v_x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "vx",
+          "color": "#4e98e2"
+        },
+        {
+          "value": "/h3/state.state_msg.v_y",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "vy",
+          "color": "#f5774d"
+        },
+        {
+          "value": "/h3/state.state_msg.w_z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "v_w",
+          "color": "#f7df71",
+          "id": "a16cfa01-b4fd-4680-ba57-48b042549e0e"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!puck_velocity": {
+      "foxglovePanelTitle": "Puck position",
+      "paths": [
+        {
+          "value": "/puck/state.state_msg.x",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "state_x",
+          "color": "#5cd6a9",
+          "id": "b10f0826-62d8-4095-81b0-78d8c0af466d"
+        },
+        {
+          "value": "/puck/state.state_msg.y",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "state_y",
+          "color": "#a395e2",
+          "id": "99e9b6e1-76cf-4818-8711-5ca45aa0d326"
+        },
+        {
+          "value": "/puck/state.state_msg.yaw",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "state_yaw",
+          "color": "#f5774d",
+          "id": "658687e7-c5fc-4cd4-a116-fbf5b6755074"
+        },
+        {
+          "value": "/optitrack/puck_pose_raw_shifted.pose.position.x",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#cad660",
+          "id": "06f24539-57b0-4731-b53a-b61e2cb3cfac",
+          "label": "optitrack_x"
+        },
+        {
+          "value": "/optitrack/puck_pose_raw_shifted.pose.position.y",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#4e98e2",
+          "id": "2f8b8ccb-70f4-44d6-a4e4-38b24135da31",
+          "label": "optitrack_y"
+        },
+        {
+          "value": "/optitrack/puck_pose_raw_shifted.pose.position.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "color": "#4e98e2",
+          "id": "176876f0-be04-4361-98ca-4a428913e362",
+          "label": "optitrack_z"
+        },
+        {
+          "value": "/optitrack/puck_rpy_shifted.vector.z",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#00d627",
+          "id": "6d5815a5-f945-43ee-8c17-e1312a92b845",
+          "label": "optitrack_yaw"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!49j1gmd": {
+      "foxglovePanelTitle": "Puck velocity (EKF)",
+      "paths": [
+        {
+          "value": "/puck/state.state_msg.v_x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "vx",
+          "color": "#4e98e2"
+        },
+        {
+          "value": "/puck/state.state_msg.v_y",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "vy",
+          "color": "#f7df71",
+          "id": "3097d00a-c3e8-4fd4-adb0-6dc919f99850"
+        },
+        {
+          "value": "/puck/state.state_msg.w_z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "v_w",
+          "color": "#5cd6a9",
+          "id": "fae2a18c-780c-47d2-9dae-7ef83ba19b78"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!h0_acc": {
+      "foxglovePanelTitle": "h0 commanded acceleration [m/s\u00b2] (control_plan)",
+      "paths": [
+        {
+          "value": "/h3/acc_ref.accel.linear.x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ax"
+        },
+        {
+          "value": "/h3/acc_ref.accel.linear.y",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ay"
+        },
+        {
+          "value": "/h3/acc_ref.accel.angular.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "w_dot_z"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!4d2ygh4": {
+      "foxglovePanelTitle": "h0 motor acceleration",
+      "paths": [
+        {
+          "value": "/h3/acc_ref.accel.linear.x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ax"
+        },
+        {
+          "value": "/h3/acc_ref.accel.linear.y",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ay"
+        },
+        {
+          "value": "/h3/acc_ref.accel.angular.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "w_dot_z"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "RawMessages!plan": {
+      "foxglovePanelTitle": "Last plan",
+      "topicPath": "/h3/plan",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "fontSize": 12,
+      "defaultExpanded": false
+    },
+    "RosOut!log": {
+      "foxglovePanelTitle": "Log",
+      "searchTerms": [],
+      "minLogLevel": 2,
+      "nameFilter": {},
+      "fontSize": 12,
+      "showLevel": true,
+      "showDate": true,
+      "showTime": true,
+      "showTimezone": true,
+      "showName": true,
+      "showSourceLocation": false
+    },
+    "Plot!wuftgc": {
+      "foxglovePanelTitle": "h0 motor acceleration",
+      "paths": [
+        {
+          "value": "/h3/control.motor_a_1",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#4e98e2",
+          "id": "f9f2eac1-c07b-42ef-abc2-2c56e2622d93"
+        },
+        {
+          "value": "/h3/control.motor_a_2",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#f5774d",
+          "id": "b427f16f-5fd0-4635-af58-7e185c6868a5"
+        },
+        {
+          "value": "/h3/control.motor_b_1",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#f7df71",
+          "id": "f3e984f0-12fa-430a-a6da-596aa8b62725"
+        },
+        {
+          "value": "/h3/control.motor_b_2",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#5cd6a9",
+          "id": "7e61d3e3-8ebe-4367-8e24-a79981e92eee"
+        },
+        {
+          "value": "/h3/control.motor_c_1",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#61cbff",
+          "id": "9ac369db-c005-49ef-a6c2-16d312cf70d9"
+        },
+        {
+          "value": "/h3/control.motor_c_2",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "color": "#a395e2",
+          "id": "e9d30d1c-455d-4e15-814b-46708ea821ed"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "3D!sim": {
+      "foxglovePanelTitle": "python-sim scene (frame sim, under the table frame world)",
+      "cameraState": {
+        "distance": 2.6,
+        "perspective": false,
+        "phi": 0,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 0,
+        "fovy": 45,
+        "near": 0.01,
+        "far": 100
+      },
+      "followMode": "follow-none",
+      "followTf": "world",
+      "scene": {
+        "transforms": {
+          "showLabel": false,
+          "axisSize": 0.1
+        }
+      },
+      "transforms": {
+        "frame:world": {
+          "visible": false
+        }
+      },
+      "topics": {
+        "/scene/table": {
+          "visible": true
+        },
+        "/scene/bodies": {
+          "visible": true
+        },
+        "/robot1/plan": {
+          "visible": true
+        },
+        "/puck/prediction": {
+          "visible": true
+        },
+        "/robot2/prediction": {
+          "visible": true
+        },
+        "/puck/trail": {
+          "visible": true
+        },
+        "/shot_mpc/candidates/direct": {
+          "visible": true
+        },
+        "/shot_mpc/candidates/L": {
+          "visible": true
+        },
+        "/shot_mpc/candidates/R": {
+          "visible": true
+        },
+        "/shot_mpc/candidates/LR": {
+          "visible": true
+        },
+        "/shot_mpc/candidates/RL": {
+          "visible": true
+        },
+        "/dial/samples": {
+          "visible": true
+        },
+        "/studio_script/air_hockey": {
+          "visible": false
+        }
+      },
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {},
+      "synchronize": false
+    },
+    "Plot!robot1_force": {
+      "foxglovePanelTitle": "Robot 1 force [N]",
+      "paths": [
+        {
+          "value": "/robot1/control.fx",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "Fx"
+        },
+        {
+          "value": "/robot1/control.fy",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "Fy"
+        },
+        {
+          "value": "/robot1/plan_control.fx",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "plan Fx"
+        },
+        {
+          "value": "/robot1/plan_control.fy",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "plan Fy"
+        },
+        {
+          "value": "/robot1/def_control.fx",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "def Fx"
+        },
+        {
+          "value": "/robot1/def_control.fy",
+          "enabled": false,
+          "timestampMethod": "receiveTime",
+          "label": "def Fy"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!sequence_scores": {
+      "foxglovePanelTitle": "Sequence scores",
+      "paths": [
+        {
+          "value": "/shot_mpc/scores.scores.direct",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "direct"
+        },
+        {
+          "value": "/shot_mpc/scores.scores.L",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "L"
+        },
+        {
+          "value": "/shot_mpc/scores.scores.R",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "R"
+        },
+        {
+          "value": "/shot_mpc/scores.scores.LR",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "LR"
+        },
+        {
+          "value": "/shot_mpc/scores.scores.RL",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "RL"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!solve_time": {
+      "foxglovePanelTitle": "Selector update time [ms]",
+      "paths": [
+        {
+          "value": "/shot_mpc/solves{kind=='outer'}.t_wall_ms",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "outer"
+        },
+        {
+          "value": "/shot_mpc/solves{kind=='inner'}.t_wall_ms",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "inner"
+        },
+        {
+          "value": "/shot_mpc/solves{kind=='commit'}.t_wall_ms",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "commit"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "StateTransitions!mode": {
+      "foxglovePanelTitle": "Mode",
+      "paths": [
+        {
+          "value": "/episode.label",
+          "timestampMethod": "receiveTime",
+          "label": "episode"
+        },
+        {
+          "value": "/status.mode_name",
+          "timestampMethod": "receiveTime"
+        },
+        {
+          "value": "/shot_mpc/scores.chosen",
+          "timestampMethod": "receiveTime"
+        }
+      ],
+      "isSynced": true
+    },
+    "StateTransitions!compute": {
+      "foxglovePanelTitle": "Compute (bar width = wall time)",
+      "paths": [
+        {
+          "value": "/shot_mpc/compute/selector.state",
+          "timestampMethod": "receiveTime",
+          "label": "update"
+        },
+        {
+          "value": "/shot_mpc/compute/direct.state",
+          "timestampMethod": "receiveTime",
+          "label": "direct"
+        },
+        {
+          "value": "/shot_mpc/compute/L.state",
+          "timestampMethod": "receiveTime",
+          "label": "L"
+        },
+        {
+          "value": "/shot_mpc/compute/R.state",
+          "timestampMethod": "receiveTime",
+          "label": "R"
+        },
+        {
+          "value": "/shot_mpc/compute/LR.state",
+          "timestampMethod": "receiveTime",
+          "label": "LR"
+        },
+        {
+          "value": "/shot_mpc/compute/RL.state",
+          "timestampMethod": "receiveTime",
+          "label": "RL"
+        }
+      ],
+      "isSynced": true
+    },
+    "RosOut!events": {
+      "foxglovePanelTitle": "Events",
+      "searchTerms": [],
+      "minLogLevel": 1,
+      "topicToRender": "/events",
+      "nameFilter": {},
+      "fontSize": 12,
+      "showLevel": true,
+      "showDate": true,
+      "showTime": true,
+      "showTimezone": true,
+      "showName": true,
+      "showSourceLocation": false
+    },
+    "RawMessages!solves": {
+      "foxglovePanelTitle": "Last selector update",
+      "topicPath": "/shot_mpc/solves",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "fontSize": 12,
+      "defaultExpanded": false
+    },
+    "Tab!main": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Air hockey (Box2D and python-sim)",
+          "layout": {
+            "direction": "row",
+            "splitPercentage": 42.86585365853659,
+            "first": {
+              "direction": "column",
+              "splitPercentage": 64.36981776814488,
+              "first": "3D!table",
+              "second": {
+                "first": {
+                  "first": "StateTransitions!plan",
+                  "second": "Plot!shot_costs",
+                  "direction": "column",
+                  "splitPercentage": 45.60669456066949
+                },
+                "second": "Plot!uq6xxu",
+                "direction": "column",
+                "splitPercentage": 61.878283607792305
+              }
+            },
+            "second": {
+              "direction": "column",
+              "splitPercentage": 62.01482443516397,
+              "first": {
+                "direction": "column",
+                "splitPercentage": 62.45093431164192,
+                "first": {
+                  "direction": "row",
+                  "splitPercentage": 44.79665071770334,
+                  "first": {
+                    "first": "Plot!h0_velocity",
+                    "second": "Plot!48hcjzx",
+                    "direction": "column",
+                    "splitPercentage": 50.230995061144576
+                  },
+                  "second": {
+                    "first": "Plot!puck_velocity",
+                    "second": "Plot!49j1gmd",
+                    "direction": "column",
+                    "splitPercentage": 71.06028369887812
+                  }
+                },
+                "second": {
+                  "first": "Plot!h0_acc",
+                  "second": "Plot!4d2ygh4",
+                  "direction": "row"
+                }
+              },
+              "second": {
+                "first": "RawMessages!plan",
+                "second": {
+                  "first": "RosOut!log",
+                  "second": "Plot!wuftgc",
+                  "direction": "row"
+                },
+                "direction": "row",
+                "splitPercentage": 31.544483873737633
+              }
+            }
+          }
+        },
+        {
+          "title": "Shot MPC details (python-sim)",
+          "layout": {
+            "direction": "row",
+            "splitPercentage": 45,
+            "first": "3D!sim",
+            "second": {
+              "direction": "column",
+              "splitPercentage": 50,
+              "first": {
+                "direction": "column",
+                "splitPercentage": 50,
+                "first": {
+                  "direction": "row",
+                  "splitPercentage": 50,
+                  "first": "Plot!robot1_force",
+                  "second": "Plot!sequence_scores"
+                },
+                "second": {
+                  "direction": "row",
+                  "splitPercentage": 50,
+                  "first": "Plot!solve_time",
+                  "second": "StateTransitions!mode"
+                }
+              },
+              "second": {
+                "direction": "column",
+                "splitPercentage": 50,
+                "first": "StateTransitions!compute",
+                "second": {
+                  "direction": "row",
+                  "splitPercentage": 50,
+                  "first": "RosOut!events",
+                  "second": "RawMessages!solves"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "holohover-air-hockey-scene": {
+      "name": "air hockey scene",
+      "sourceCode": "// Air hockey scene for live runs and recordings, frame \"world\" (= table frame, origin at the centre):\n// the table, its goal mouths and midline, h3 and the puck from their EKF states (white tick: yaw), the\n// puck's trail (last TRAIL_S seconds), and h3's plans (holohover_msgs/HolohoverPlan): for every valid\n// candidate its planned path and its predicted shot (with side-wall bounces, up to an end wall); the\n// chosen one in full colour with the robot (tick: YAW_REF) and the puck at the impact, the others faint.\n// No candidate clears them.\n// Fake puck (translucent, with its yaw tick): the chosen plan's predicted puck, from the impact time\n// t0 + tf along the predicted shot, timed with the planner's model (viscous drag GAMMA, side walls:\n// the planner's wall_bounce, v_y reversed and scaled by E_W, v_x reduced by the wall friction), held HOLD_S at the end wall, then removed. The last plan before\n// the contact is the one it follows (the planner empties its plans after a contact).\n// Its yaw: the planner predicts no spin, so the spin after the impact is the planned impulse's: the puck\n// state at the plan time carried to the impact (drag on v, constant spin), then\n//   w+ = w- - 2 (n x (v+ - v-)) / R_PUCK,  n: robot centre -> puck centre at the impact\n// (contact on the puck's rim, disc inertia m R^2 / 2), kept constant afterwards (no spin drag, the walls\n// leave it unchanged).\n// Each message updates its own entities; the table is redrawn with every h3 state, so it is there\n// right after a seek in a recording.\nimport { Input } from \"./types\";\nimport {\n  SceneUpdate,\n  SceneEntity,\n  LinePrimitive,\n  CylinderPrimitive,\n  Color,\n  Point3,\n} from \"@foxglove/schemas\";\n\ntype Time = { sec: number; nsec: number };\n\nexport const inputs = [\"/h3/state\", \"/puck/state\", \"/h3/plan\"];\nexport const output = \"/studio_script/air_hockey\";\n\n// Table and bodies: shot_planner_config.yaml (the walls' faces: width/height less 2 wall_inset)\nconst WIDTH = 2.204,\n  HEIGHT = 1.102,\n  GOAL_WIDTH = 0.34,\n  R_ROBOT = 0.07,\n  R_PUCK = 0.035;\nconst GAMMA = 0.024, // 1/s, puck.friction: viscous drag of the puck\n  E_W = 0.884, // table.restitution: side-wall bounce, normal\n  MU_W = 0.07, // table.wall_friction\n  ET_W = 0.458; // table.wall_tangential_restitution (0.9, 0, 0: the former model, tangential velocity kept)\n// The plan has no heading (2D planner): the tracker holds tracker.yaw_ref (control_plan_config.yaml)\nconst YAW_REF = 0.0;\nconst TRAIL_S = 1.5, // s of puck trail\n  HOLD_S = 0.5; // s the fake puck stays at the end of its path\n\nconst identity = { x: 0, y: 0, z: 0, w: 1 };\nconst pose = { position: { x: 0, y: 0, z: 0 }, orientation: identity };\nconst rgba = (r: number, g: number, b: number, a = 1): Color => ({\n  r,\n  g,\n  b,\n  a,\n});\nconst pt = (x: number, y: number, z = 0.02): Point3 => ({ x, y, z });\nconst sec = (t: Time) => t.sec + t.nsec * 1e-9;\n\nconst ROBOT = rgba(0.2, 0.6, 1),\n  PUCK = rgba(1, 0.85, 0.2),\n  WALL = rgba(0.85, 0.85, 0.85),\n  GOAL = rgba(1, 0.2, 0.2);\n\nfunction line(\n  points: Point3[],\n  color: Color,\n  thickness = 0.008,\n): LinePrimitive {\n  return {\n    type: 0,\n    pose,\n    thickness,\n    scale_invariant: false,\n    points,\n    color,\n    colors: [],\n    indices: [],\n  };\n}\n\nfunction disc(\n  x: number,\n  y: number,\n  radius: number,\n  color: Color,\n  z = 0.01,\n): CylinderPrimitive {\n  return {\n    pose: { position: { x, y, z }, orientation: identity },\n    size: { x: 2 * radius, y: 2 * radius, z: 0.02 },\n    bottom_scale: 1,\n    top_scale: 1,\n    color,\n  };\n}\n\n// White tick from the centre to the rim along yaw\nfunction tick(x: number, y: number, yaw: number, radius: number, alpha = 1) {\n  return line(\n    [\n      pt(x, y, 0.03),\n      pt(x + radius * Math.cos(yaw), y + radius * Math.sin(yaw), 0.03),\n    ],\n    rgba(1, 1, 1, alpha),\n    0.01,\n  );\n}\n\nfunction entity(\n  timestamp: Time,\n  id: string,\n  lines: LinePrimitive[],\n  cylinders: CylinderPrimitive[] = [],\n): SceneEntity {\n  return {\n    timestamp,\n    frame_id: \"world\",\n    id,\n    lifetime: { sec: 0, nsec: 0 },\n    frame_locked: false,\n    metadata: [],\n    arrows: [],\n    cubes: [],\n    spheres: [],\n    cylinders,\n    lines,\n    triangles: [],\n    texts: [],\n    models: [],\n  };\n}\n\nfunction table(ts: Time): SceneEntity {\n  const x = WIDTH / 2,\n    y = HEIGHT / 2,\n    g = GOAL_WIDTH / 2;\n  return entity(ts, \"table\", [\n    line([pt(-x, -y), pt(x, -y), pt(x, y), pt(-x, y), pt(-x, -y)], WALL, 0.01),\n    line([pt(0, -y), pt(0, y)], rgba(0.85, 0.85, 0.85, 0.4), 0.004),\n    line([pt(-x, -g), pt(-x, g)], GOAL, 0.025),\n    line([pt(x, -g), pt(x, g)], GOAL, 0.025),\n  ]);\n}\n\n// Free flight with drag: p(t) = p + v phi(t), v(t) = v exp(-GAMMA t)\nconst phi = (t: number) => (1 - Math.exp(-GAMMA * t)) / GAMMA;\n// Time to cover s along a velocity component u (> 0 same sign), Infinity if the drag stops it first\nconst reach = (s: number, u: number) =>\n  u === 0 || s / u < 0 || (GAMMA * s) / u >= 1\n    ? Infinity\n    : -Math.log(1 - (GAMMA * s) / u) / GAMMA;\n\n// Side-wall bounce of the planner (model.wall_bounce, puck spin taken as 0): the normal velocity vy is\n// reversed and scaled by E_W; the tangential vx loses (1 + ET_W) / 3 of itself while the contact sticks,\n// at most (1 + ET_W) MU_W (1 + E_W) |vy| when it slides\nfunction bounce(vx: number, vy: number): [number, number] {\n  const cap = 3 * MU_W * (1 + E_W) * Math.abs(vy);\n  return [\n    vx - ((Math.sign(vx) * (1 + ET_W)) / 3) * Math.min(Math.abs(vx), cap),\n    -E_W * vy,\n  ];\n}\n\n// One straight piece of the predicted shot: from (x, y) with (vx, vy) at time t, for dt seconds\ntype Piece = {\n  t: number;\n  dt: number;\n  x: number;\n  y: number;\n  vx: number;\n  vy: number;\n};\n\n// The predicted shot from p with v: its pieces, up to an end wall (or the drag stopping it)\nfunction flight(px: number, py: number, vx: number, vy: number): Piece[] {\n  const xw = WIDTH / 2 - R_PUCK,\n    yw = HEIGHT / 2 - R_PUCK;\n  const pieces: Piece[] = [];\n  let t = 0;\n  for (let i = 0; i < 6 && (vx !== 0 || vy !== 0); i++) {\n    const tx = reach((vx > 0 ? xw : -xw) - px, vx);\n    const ty = reach((vy > 0 ? yw : -yw) - py, vy);\n    const dt = Math.min(tx, ty, 5); // 5 s: the drag stops it on the table\n    pieces.push({ t, dt, x: px, y: py, vx, vy });\n    const f = phi(dt),\n      d = Math.exp(-GAMMA * dt);\n    px += vx * f;\n    py += vy * f;\n    vx *= d;\n    vy *= d;\n    t += dt;\n    if (ty > tx || dt === 5) break; // end wall\n    [vx, vy] = bounce(vx, vy);\n  }\n  pieces.push({ t, dt: 0, x: px, y: py, vx: 0, vy: 0 }); // the end point\n  return pieces;\n}\n\nfunction at(pieces: Piece[], t: number): [number, number] {\n  for (const p of pieces) {\n    if (t <= p.t + p.dt || p.dt === 0) {\n      const f = phi(Math.max(0, Math.min(t - p.t, p.dt)));\n      return [p.x + p.vx * f, p.y + p.vy * f];\n    }\n  }\n  return [0, 0];\n}\n\ntype PuckState = {\n  t: number;\n  x: number;\n  y: number;\n  vx: number;\n  vy: number;\n  yaw: number;\n  w: number;\n};\ntype Shot = {\n  tPlan: number;\n  tImp: number;\n  pieces: Piece[];\n  yaw: number;\n  w: number;\n};\n\nlet puck: PuckState | undefined; // last puck state\nlet trail: { t: number; x: number; y: number }[] = [];\nlet shot: Shot | undefined; // the fake puck's shot\n\n// The chosen plan's shot, with the puck's yaw and spin right after the impact\nfunction newShot(\n  tPlan: number,\n  tImp: number,\n  robot: { x: number; y: number },\n  q: { x: number; y: number },\n  v: { x: number; y: number },\n): Shot {\n  let yaw = 0,\n    w = 0,\n    vmx = 0,\n    vmy = 0;\n  if (puck) {\n    const dt = Math.max(0, tImp - puck.t),\n      d = Math.exp(-GAMMA * dt);\n    yaw = puck.yaw + puck.w * dt;\n    w = puck.w;\n    vmx = puck.vx * d;\n    vmy = puck.vy * d;\n  }\n  const nx = q.x - robot.x,\n    ny = q.y - robot.y,\n    nn = Math.hypot(nx, ny) || 1;\n  w -= (2 * ((nx / nn) * (v.y - vmy) - (ny / nn) * (v.x - vmx))) / R_PUCK;\n  return { tPlan, tImp, pieces: flight(q.x, q.y, v.x, v.y), yaw, w };\n}\n\nfunction ghost(ts: Time, t: number): SceneUpdate {\n  const gone = {\n    deletions: [{ timestamp: ts, type: 0, id: \"ghost\" }],\n    entities: [],\n  };\n  if (!shot || t < shot.tImp) return gone;\n  const s = t - shot.tImp,\n    last = shot.pieces[shot.pieces.length - 1];\n  if (!last || s > last.t + HOLD_S) {\n    shot = undefined;\n    return gone;\n  }\n  const [x, y] = at(shot.pieces, s),\n    yaw = shot.yaw + shot.w * Math.min(s, last.t);\n  const path = shot.pieces.map((p) => pt(p.x, p.y, 0.004));\n  return {\n    deletions: [],\n    entities: [\n      entity(\n        ts,\n        \"ghost\",\n        [\n          line(path, rgba(1, 0.85, 0.2, 0.35), 0.003),\n          tick(x, y, yaw, R_PUCK, 0.7),\n        ],\n        [disc(x, y, R_PUCK, rgba(1, 0.85, 0.2, 0.35), 0.015)],\n      ),\n    ],\n  };\n}\n\nexport default function script(\n  event: Input<\"/h3/state\"> | Input<\"/puck/state\"> | Input<\"/h3/plan\">,\n): SceneUpdate {\n  const ts = event.receiveTime;\n  if (event.topic === \"/h3/state\") {\n    const s = event.message.state_msg;\n    return {\n      deletions: [],\n      entities: [\n        table(ts),\n        entity(\n          ts,\n          \"h3\",\n          [tick(s.x, s.y, s.yaw, R_ROBOT)],\n          [disc(s.x, s.y, R_ROBOT, ROBOT)],\n        ),\n      ],\n    };\n  }\n  if (event.topic === \"/puck/state\") {\n    const s = event.message.state_msg,\n      t = sec(event.message.header.stamp);\n    const back = puck !== undefined && (t < puck.t || t > puck.t + 0.5); // a seek\n    if (back) {\n      trail = [];\n      if (shot && t < shot.tPlan) shot = undefined;\n    }\n    puck = { t, x: s.x, y: s.y, vx: s.v_x, vy: s.v_y, yaw: s.yaw, w: s.w_z };\n    trail.push({ t, x: s.x, y: s.y });\n    while (trail.length > 0 && (trail[0]?.t ?? t) < t - TRAIL_S) trail.shift();\n    const g = ghost(ts, t);\n    return {\n      deletions: g.deletions,\n      entities: [\n        entity(\n          ts,\n          \"puck\",\n          [\n            line(\n              trail.map((p) => pt(p.x, p.y, 0.005)),\n              rgba(1, 0.85, 0.2, 0.6),\n              0.004,\n            ),\n            tick(s.x, s.y, s.yaw, R_PUCK),\n          ],\n          [disc(s.x, s.y, R_PUCK, PUCK)],\n        ),\n        ...g.entities,\n      ],\n    };\n  }\n  const msg = event.message;\n  const lines: LinePrimitive[] = [],\n    cylinders: CylinderPrimitive[] = [];\n  msg.candidates.forEach((c, i) => {\n    if (c.states.length === 0) return; // no valid plan for this sequence\n    const chosen = i === msg.chosen;\n    const alpha = chosen ? 1 : 0.3,\n      width = chosen ? 0.008 : 0.004;\n    const path = flight(\n      c.impact_puck.x,\n      c.impact_puck.y,\n      c.puck_velocity.x,\n      c.puck_velocity.y,\n    ).map((p) => pt(p.x, p.y));\n    lines.push(\n      line(\n        c.states.map((s) => pt(s.x, s.y, 0.005)),\n        rgba(0.2, 0.6, 1, alpha),\n        width,\n      ),\n    );\n    lines.push(line(path, rgba(1, 0.85, 0.2, alpha), width));\n    const end = c.states[c.states.length - 1];\n    if (chosen && end) {\n      shot = newShot(\n        sec(msg.header.stamp),\n        sec(c.t0) + c.tf,\n        end,\n        c.impact_puck,\n        c.puck_velocity,\n      );\n      lines.push(tick(end.x, end.y, YAW_REF, R_ROBOT, 0.5));\n      cylinders.push(\n        disc(end.x, end.y, R_ROBOT, rgba(0.2, 0.6, 1, 0.3), 0.0),\n        disc(\n          c.impact_puck.x,\n          c.impact_puck.y,\n          R_PUCK,\n          rgba(1, 0.85, 0.2, 0.4),\n          0.0,\n        ),\n      );\n    }\n  });\n  if (lines.length === 0) {\n    return {\n      deletions: [{ timestamp: ts, type: 0, id: \"plan\" }],\n      entities: [],\n    };\n  }\n  return {\n    deletions: [],\n    entities: [entity(ts, \"plan\", lines, cylinders)],\n  };\n}\n"
+    },
+    "092de5c3-0efe-46df-a576-ac374d32099f": {
+      "sourceCode": "// Mirror arena of the chosen plan (docs/puck_collision_models.md, Section 4), frame \"world\" (= table frame):\n// the shot unfolded through the side walls. Past each wall the table is mirrored, stretched by 1 / E_WALL\n// across the wall and sheared: a point at distance d from the wall moves forward (towards the attacked goal)\n// by c d / E_WALL, c = MU_WALL (1 + ET_WALL) (1 + E_WALL). While every bounce slides the unfolded shot is a\n// straight line through the goal's image (the planner's virtual goal x_bar, y_bar); a stuck bounce kinks it.\n// Draws the copies of the chosen plan's bounce sequence (its label: L, R, LR, RL; R = first bounce on the\n// y > 0 wall), the image of the goal mouth after those bounces (tilted), the shot predicted with the wall\n// model below, unfolded, and its bounce marks (white: slides, yellow: sticks). If the model bounces more or\n// less often than the plan, the shot misses the goal image. A direct plan draws only the shot.\n// Toggle it with this topic in the 3D panel.\n// Wall values: the friction_restitution wall model (dev branch planner). For the elastic walls of\n// SP-2026-JVAS-DEV (table.restitution 0.9, no friction, no shear) use E_WALL 0.9, MU_WALL 0, ET_WALL 0.\n// No /h3/episode input: the battery bags of 2026-11-27 do not have it, and a missing input topic breaks the\n// script; the last plan stays drawn until the next one.\nimport { Input } from \"./types\";\nimport {\n  SceneUpdate,\n  SceneEntity,\n  LinePrimitive,\n  CylinderPrimitive,\n  Color,\n  Point3,\n} from \"@foxglove/schemas\";\n\ntype Time = { sec: number; nsec: number };\n\nexport const inputs = [\"/h3/plan\"];\nexport const output = \"/studio_script/air_hockey_mirror\";\n\n// shot_planner_config.yaml (table edges; the walls' faces are INSET inside them, 2.204 x 1.102 as in the\n// air hockey scene script); h3 attacks the goal at x = -WIDTH / 2\nconst WIDTH = 2.225,\n  HEIGHT = 1.123,\n  GOAL_WIDTH = 0.34,\n  R_PUCK = 0.035,\n  INSET = 0.0105;\nconst E_WALL = 0.884,\n  MU_WALL = 0.07,\n  ET_WALL = 0.458;\nconst C_WALL = MU_WALL * (1 + ET_WALL) * (1 + E_WALL);\nconst FORWARD = -1; // direction of the attacked goal along x\nconst XW = WIDTH / 2 - INSET - R_PUCK,\n  YW = HEIGHT / 2 - INSET - R_PUCK; // walls for the puck centre\n\nconst identity = { x: 0, y: 0, z: 0, w: 1 };\nconst pose = { position: { x: 0, y: 0, z: 0 }, orientation: identity };\nconst rgba = (r: number, g: number, b: number, a = 1): Color => ({\n  r,\n  g,\n  b,\n  a,\n});\nconst pt = (x: number, y: number, z = 0.02): Point3 => ({ x, y, z });\nconst SHOT = rgba(1, 0.85, 0.2),\n  COPY = rgba(0.85, 0.85, 0.85, 0.5),\n  GOAL = rgba(1, 0.2, 0.2);\nconst SLIDE = rgba(1, 1, 1),\n  STICK = rgba(1, 0.9, 0);\n\nfunction line(\n  points: Point3[],\n  color: Color,\n  thickness = 0.006,\n): LinePrimitive {\n  return {\n    type: 0,\n    pose,\n    thickness,\n    scale_invariant: false,\n    points,\n    color,\n    colors: [],\n    indices: [],\n  };\n}\n\nfunction disc(p: Point3, radius: number, color: Color): CylinderPrimitive {\n  return {\n    pose: { position: p, orientation: identity },\n    size: { x: 2 * radius, y: 2 * radius, z: 0.02 },\n    bottom_scale: 1,\n    top_scale: 1,\n    color,\n  };\n}\n\n// Side-wall bounce of the planner (model.wall_bounce, puck spin taken as 0); [vx, vy, slides]\nfunction bounce(vx: number, vy: number): [number, number, boolean] {\n  const cap = 3 * MU_WALL * (1 + E_WALL) * Math.abs(vy);\n  return [\n    vx - ((Math.sign(vx) * (1 + ET_WALL)) / 3) * Math.min(Math.abs(vx), cap),\n    -E_WALL * vy,\n    Math.abs(vx) > cap,\n  ];\n}\n\n// The planned shot from p along v up to an end wall: its vertices, and per side-wall bounce its wall\n// (sign of y) and whether it slides\nfunction shot(px: number, py: number, vx: number, vy: number) {\n  const points: [number, number][] = [[px, py]],\n    walls: number[] = [],\n    slides: boolean[] = [];\n  for (let i = 0; i < 6 && (vx !== 0 || vy !== 0); i++) {\n    const tx = vx !== 0 ? ((vx > 0 ? XW : -XW) - px) / vx : Infinity;\n    const ty = vy !== 0 ? ((vy > 0 ? YW : -YW) - py) / vy : Infinity;\n    const t = Math.max(0, Math.min(tx, ty));\n    px += vx * t;\n    py += vy * t;\n    points.push([px, py]);\n    if (tx <= ty) break; // end wall\n    walls.push(Math.sign(py));\n    let slide: boolean;\n    [vx, vy, slide] = bounce(vx, vy);\n    slides.push(slide);\n  }\n  return { points, walls, slides };\n}\n\n// Unfolding through the walls walls[0..j-1] (y = sigma YW): a point of the real table drawn in copy j\nfunction unfold(\n  x: number,\n  y: number,\n  walls: number[],\n  j: number,\n): [number, number] {\n  for (let i = j - 1; i >= 0; i--) {\n    // the last wall first, then back to the first\n    const s = walls[i] ?? 1,\n      d = YW - s * y; // distance from wall i (negative beyond it)\n    [x, y] = [x + (FORWARD * C_WALL * d) / E_WALL, s * YW + (s * d) / E_WALL];\n  }\n  return [x, y];\n}\n\nfunction entity(\n  timestamp: Time,\n  lines: LinePrimitive[],\n  cylinders: CylinderPrimitive[],\n): SceneEntity {\n  return {\n    timestamp,\n    frame_id: \"world\",\n    id: \"mirror\",\n    lifetime: { sec: 0, nsec: 0 },\n    frame_locked: false,\n    metadata: [],\n    arrows: [],\n    cubes: [],\n    spheres: [],\n    cylinders,\n    lines,\n    triangles: [],\n    texts: [],\n    models: [],\n  };\n}\n\nexport default function script(event: Input<\"/h3/plan\">): SceneUpdate {\n  const ts = event.receiveTime;\n  const best = event.message.candidates[event.message.chosen];\n  if (!best || best.states.length === 0) return { deletions: [], entities: [] }; // keep the last plan drawn\n  const { points, walls, slides } = shot(\n    best.impact_puck.x,\n    best.impact_puck.y,\n    best.puck_velocity.x,\n    best.puck_velocity.y,\n  );\n  // Bounces of the plan (not of the model): the label's length, first wall from its first letter. The side\n  // walls alternate, so the unfolding walls are the plan's, continued for the model's extra bounces.\n  const k = best.label === \"direct\" ? 0 : best.label.length,\n    g = GOAL_WIDTH / 2;\n  const first = best.label.startsWith(\"R\")\n    ? 1\n    : best.label.startsWith(\"L\")\n      ? -1\n      : (walls[0] ?? 1);\n  const seq = Array.from({ length: Math.max(k, walls.length) }, (_, i) =>\n    i % 2 === 0 ? first : -first,\n  );\n  const map = (x: number, y: number, j: number) => {\n    const [u, v] = unfold(x, y, seq, j);\n    return pt(u, v);\n  };\n\n  const lines: LinePrimitive[] = [];\n  for (let j = 1; j <= k; j++) {\n    // the copy past each wall\n    lines.push(\n      line(\n        (\n          [\n            [-XW, -YW],\n            [XW, -YW],\n            [XW, YW],\n            [-XW, YW],\n            [-XW, -YW],\n          ] as [number, number][]\n        ).map(([x, y]) => map(x, y, j)),\n        COPY,\n        0.004,\n      ),\n    );\n  }\n  if (k > 0) {\n    lines.push(\n      line([map(FORWARD * XW, -g, k), map(FORWARD * XW, g, k)], GOAL, 0.02),\n    ); // the goal mouth's image after the plan's k bounces (on the puck centre's goal line)\n  }\n  // Segment j of the shot (after j bounces) lies in copy j\n  lines.push(\n    line(\n      points.map(([x, y], i) => map(x, y, Math.max(0, i - 1))),\n      SHOT,\n      0.008,\n    ),\n  );\n  const marks = slides.map((slide, j) => {\n    const [x, y] = points[j + 1] ?? [0, 0]; // the bounce point of side wall j\n    return disc(map(x, y, j), 0.012, slide ? SLIDE : STICK);\n  });\n  return { deletions: [], entities: [entity(ts, lines, marks)] };\n}\n",
+      "name": "air hockey mirror arena"
+    },
+    "mocap-3d-scene": {
+      "name": "mocap 3d scene",
+      "sourceCode": "// Mocap 3D scene, frame \"world\" (table frame, origin at the centre, z up from the table marker's height): h3 and\n// the puck from OptiTrack (disc with the full orientation, body axes x red, y green, z blue, stem to its\n// projection on the table plane: white ring, 1.5 s trail), their EKF states (magenta ring and heading at the OptiTrack height: the EKF has no z), the\n// unlabelled markers (grey dots), the table outline at the table marker's height.\nimport { Input } from \"./types\";\nimport { SceneUpdate, SceneEntity, LinePrimitive, CylinderPrimitive, SpherePrimitive, TextPrimitive, Color, Point3 }\n  from \"@foxglove/schemas\";\n\ntype Time = { sec: number; nsec: number };\n\nexport const inputs = [\"/optitrack/h3_pose_raw_shifted\", \"/optitrack/puck_pose_raw_shifted\", \"/h3/state\",\n                       \"/puck/state\", \"/optitrack/table_pose_raw\", \"/free_markers\"];\nexport const output = \"/studio_script/mocap_3d\";\n\n// Quaternions {x, y, z, w}; body axes in the table frame; roll, pitch, yaw [rad] as tf2's getRPY\ntype Q = { x: number; y: number; z: number; w: number };\ntype V = { x: number; y: number; z: number };\nconst rotate = (q: Q, v: V): V => {\n  const { x, y, z, w } = q;\n  return { x: (1 - 2 * (y * y + z * z)) * v.x + 2 * (x * y - w * z) * v.y + 2 * (x * z + w * y) * v.z,\n           y: 2 * (x * y + w * z) * v.x + (1 - 2 * (x * x + z * z)) * v.y + 2 * (y * z - w * x) * v.z,\n           z: 2 * (x * z - w * y) * v.x + 2 * (y * z + w * x) * v.y + (1 - 2 * (x * x + y * y)) * v.z };\n};\nconst rpy = (q: Q) => {\n  const { x, y, z, w } = q;\n  return { roll: Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)),\n           pitch: Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x)))),\n           yaw: Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) };\n};\n// A rigid body defined in Motive with its z axis down (roll near +-pi): q times a half turn about its x axis, the\n// same body with z up and the same yaw, so that roll and pitch are the tilt\nconst upright = (q: Q): Q => rotate(q, { x: 0, y: 0, z: 1 }).z >= 0 ? q : { w: -q.x, x: q.w, y: q.z, z: -q.y };\nconst DEG = 180 / Math.PI;\n\n// shot_planner_config.yaml; TABLE_CENTER: optitrack_interface's table_center\nconst WIDTH = 2.225, HEIGHT = 1.123, GOAL_WIDTH = 0.34, TABLE_CENTER = [0.942, 0.504];\nconst TRAIL = 1.5;  // [s]\n// Overlay on the air hockey scene (layout 2_12.json): it draws the table, the bodies (EKF) and the puck's trail,\n// so no table, EKF or trail here\nconst OVERLAY = true;\n// The OptiTrack position projected on the table (white ring): just above the air hockey scene's EKF discs\nconst PLANE_Z = OVERLAY ? 0.035 : 0;\n\nconst identity = { x: 0, y: 0, z: 0, w: 1 };\nconst origin = { position: { x: 0, y: 0, z: 0 }, orientation: identity };\nconst rgba = (r: number, g: number, b: number, a = 1): Color => ({ r, g, b, a });\nconst pt = (x: number, y: number, z = 0): Point3 => ({ x, y, z });\nconst WALL = rgba(0.85, 0.85, 0.85), GOAL = rgba(1, 0.2, 0.2), EKF = rgba(1, 0.2, 1);\nconst AXES = [rgba(1, 0.2, 0.2), rgba(0.2, 1, 0.2), rgba(0.3, 0.5, 1)];\n\ntype Body = { name: string; radius: number; thickness: number; color: Color };\nconst BODIES: Record<string, Body> = {\n  \"/optitrack/h3_pose_raw_shifted\": { name: \"h3\", radius: 0.07, thickness: 0.03, color: rgba(0.2, 0.6, 1, 0.6) },\n  \"/optitrack/puck_pose_raw_shifted\": { name: \"puck\", radius: 0.035, thickness: 0.02, color: rgba(1, 0.85, 0.2, 0.6) },\n};\nconst EKF_OF: Record<string, string> = { \"/h3/state\": \"h3\", \"/puck/state\": \"puck\" };\n\nfunction line(points: Point3[], color: Color, thickness = 0.004): LinePrimitive {\n  return { type: 0, pose: origin, thickness, scale_invariant: false, points, color, colors: [], indices: [] };\n}\n\nfunction text(p: Point3, s: string, color: Color): TextPrimitive {\n  return { pose: { position: p, orientation: identity }, billboard: true, font_size: 12, scale_invariant: true,\n           color, text: s };\n}\n\nfunction entity(timestamp: Time, id: string, parts: Partial<SceneEntity>): SceneEntity {\n  return { timestamp, frame_id: \"world\", id, lifetime: { sec: 0, nsec: 0 }, frame_locked: false, metadata: [],\n           arrows: [], cubes: [], spheres: [], cylinders: [], lines: [], triangles: [], texts: [], models: [], ...parts };\n}\n\nfunction circle(x: number, y: number, z: number, r: number): Point3[] {\n  return Array.from({ length: 33 }, (_, i) => pt(x + r * Math.cos(i * Math.PI / 16), y + r * Math.sin(i * Math.PI / 16), z));\n}\n\nfunction table(ts: Time): SceneEntity {\n  const x = WIDTH / 2, y = HEIGHT / 2, g = GOAL_WIDTH / 2;\n  return entity(ts, \"table\", { lines: [\n    line([pt(-x, -y), pt(x, -y), pt(x, y), pt(-x, y), pt(-x, -y)], WALL, 0.008),\n    line([pt(0, -y), pt(0, y)], rgba(0.85, 0.85, 0.85, 0.4)),\n    line([pt(-x, -g), pt(-x, g)], GOAL, 0.02),\n    line([pt(x, -g), pt(x, g)], GOAL, 0.02),\n    line([pt(0, 0), pt(0.15, 0)], AXES[0], 0.006), line([pt(0, 0), pt(0, 0.15)], AXES[1], 0.006),\n    line([pt(0, 0), pt(0, 0, 0.15)], AXES[2], 0.006),\n  ], texts: [text(pt(-x, -y - 0.06), \"table outline at the table marker's height (z = 0)\", WALL)] });\n}\n\n// Latest OptiTrack pose and trail of each body, by name\nconst pose: Record<string, { p: V; q: Q }> = {};\nconst trail: Record<string, { t: number; p: Point3 }[]> = {};\nlet tablePose: { p: V; yaw: number } | undefined;\n\nfunction mocap(ts: Time, body: Body, p: V, q: Q): SceneEntity[] {\n  pose[body.name] = { p, q };\n  const t = ts.sec + ts.nsec * 1e-9, tr = trail[body.name] || (trail[body.name] = []);\n  tr.push({ t, p: pt(p.x, p.y, p.z) });\n  while (tr.length > 0 && (tr[0]!.t < t - TRAIL || tr[0]!.t > t)) tr.shift();  // the age, and a seek back\n  const L = 2 * body.radius;\n  const axes = [{ x: L, y: 0, z: 0 }, { x: 0, y: L, z: 0 }, { x: 0, y: 0, z: L }].map((a, i) => {\n    const d = rotate(q, a);\n    return line([pt(p.x, p.y, p.z), pt(p.x + d.x, p.y + d.y, p.z + d.z)], AXES[i]!, 0.006);\n  });\n  const disc: CylinderPrimitive = { pose: { position: p, orientation: q },\n    size: { x: 2 * body.radius, y: 2 * body.radius, z: body.thickness }, bottom_scale: 1, top_scale: 1, color: body.color };\n  return [entity(ts, `${body.name} mocap`, {\n    cylinders: [disc],\n    lines: [...axes, line([pt(p.x, p.y, PLANE_Z), pt(p.x, p.y, p.z)], rgba(1, 1, 1, 0.5), 0.002),\n            line(circle(p.x, p.y, PLANE_Z, body.radius), rgba(1, 1, 1, 0.9), 0.004),\n            ...(OVERLAY ? [] : [line(tr.map((s) => s.p), { ...body.color, a: 0.9 }, 0.003)])],\n  })];\n}\n\nfunction ekf(ts: Time, name: string, s: { x: number; y: number; yaw: number }, radius: number): SceneEntity[] {\n  const z = pose[name]?.p.z ?? 0;\n  return [entity(ts, `${name} EKF`, { lines: [\n    line(circle(s.x, s.y, z, radius), EKF, 0.004),\n    line([pt(s.x, s.y, z), pt(s.x + 1.5 * radius * Math.cos(s.yaw), s.y + 1.5 * radius * Math.sin(s.yaw), z)], EKF, 0.006),\n  ] })];\n}\n\nexport default function script(\n  event: Input<\"/optitrack/h3_pose_raw_shifted\"> | Input<\"/optitrack/puck_pose_raw_shifted\"> | Input<\"/h3/state\">\n         | Input<\"/puck/state\"> | Input<\"/optitrack/table_pose_raw\"> | Input<\"/free_markers\">,\n): SceneUpdate | undefined {\n  const ts = event.receiveTime;\n  if (event.topic === \"/optitrack/table_pose_raw\") {\n    const p = event.message.pose.position;\n    tablePose = { p, yaw: rpy(event.message.pose.orientation).yaw };\n    return undefined;\n  }\n  if (event.topic === \"/free_markers\") {\n    if (!tablePose) return undefined;\n    // optitrack_interface's to_table_frame, z above the table marker\n    const T = tablePose, c = Math.cos(T.yaw), s = Math.sin(T.yaw);\n    const spheres: SpherePrimitive[] = event.message.points.map((m) => {\n      const dx = m.x - T.p.x, dy = m.y - T.p.y;\n      return { pose: { position: pt(c * dx + s * dy - TABLE_CENTER[0]!, -s * dx + c * dy - TABLE_CENTER[1]!, m.z - T.p.z),\n                       orientation: identity }, size: { x: 0.014, y: 0.014, z: 0.014 }, color: rgba(0.7, 0.7, 0.7, 0.8) };\n    });\n    return { deletions: [], entities: [entity(ts, \"free markers\", { spheres })] };\n  }\n  if (event.topic === \"/h3/state\" || event.topic === \"/puck/state\") {\n    const name = EKF_OF[event.topic]!;\n    if (OVERLAY) return undefined;\n    return { deletions: [], entities: ekf(ts, name, event.message.state_msg, name === \"puck\" ? 0.035 : 0.07) };\n  }\n  const body = BODIES[event.topic]!, m = event.message.pose;\n  return { deletions: [], entities: [...(OVERLAY ? [] : [table(ts)]), ...mocap(ts, body, m.position, m.orientation)] };\n}\n"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!main"
+}

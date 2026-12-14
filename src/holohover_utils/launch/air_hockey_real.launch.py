@@ -23,6 +23,7 @@ Collision identification (collision_id_real.yaml), moving the LQR's reference li
     ros2 topic pub --once /h3/state_ref holohover_msgs/msg/HolohoverState "{x: 0.2, y: 0.0, yaw: 0.0}"
 
 Foxglove: the layout gui/air_hockey.foxglove.json draws /h0/...; rename its topics for another hovercraft.
+gui/mocap_h3.foxglove.json (gui/mocap_layout.py h3): the OptiTrack poses in 3D with their orientation, against the EKF.
 """
 
 import os
