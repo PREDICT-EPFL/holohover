@@ -29,9 +29,12 @@ detection misreads these copies, so the counts are given by hand.
   rim, which the puck passes under and the robot does not). Penalised by w_wall but left out of the validity
   check, so a robot already inside the band still gets plans
 
-Parameters p = (x0_hat, u_prev, y_bar, h_bar, x_bar, h_s, s, beta, q0, v0, w_p, w_R), with (q0, v0) the puck state at the
+Parameters p = (x0_hat, u_prev, y_bar, h_bar, x_bar, h_s, s, beta, q0, v0, w_p, w_R, q_pre, v_pre, t_b), with (q0, v0) the puck state at the
 planning instant and (w_p, w_R) the puck's and the robot's spins (rad/s, held to the impact), and the window [t_lo, t_hi] of t_f. The puck flies freely up to the impact,
 since t_f <= tau1 (Section 1).
+A strike after the puck's next wall bounce (model.puck_segments) is the same problem: (q0, v0) is then the virtual
+state whose free flight is the post-bounce one, exact on [t_b, t_hi]. Before the bounce time t_b the puck avoidance
+rows use the real flight (q_pre, v_pre) instead; t_b = 0 for a strike before the next bounce.
 
 Initial guesses w0 (Section 7): the previous solution shifted to now (warm), or a
 closed-form guess from the virtual-goal aim and the inverted impact (cold).
@@ -125,9 +128,12 @@ class ShotNLP:
         v0 = opti.parameter(2)   # puck velocity at the planning instant
         w_p = opti.parameter()   # puck spin, rad/s: constant in the free flight up to the impact
         w_R = opti.parameter()   # robot spin, rad/s: the planner does not plan the heading, held at its measure
+        q_pre = opti.parameter(2)  # the puck's real flight before the bounce at t_b, for the avoidance rows
+        v_pre = opti.parameter(2)
+        t_b = opti.parameter()     # 0: no bounce before the impact
         t_lo = opti.parameter()  # window of t_f
         t_hi = opti.parameter()
-        p = ca.vertcat(x0, u_prev, ybar, hbar, xbar, hs, s_w, beta, q0, v0, w_p, w_R)
+        p = ca.vertcat(x0, u_prev, ybar, hbar, xbar, hs, s_w, beta, q0, v0, w_p, w_R, q_pre, v_pre, t_b)
         self.np_ = p.numel() # numel = nummber of elements
 
         def puck_at(t):
@@ -223,7 +229,8 @@ class ShotNLP:
                 opti.subject_to(s_wall[k - 1] >= 0)
                 wall_viol.append(ca.mmax(wall_rows))
                 if k < N:
-                    pp, _ = puck_at(k * T[k] / N)
+                    t_k = k * T[k] / N
+                    pp = ca.if_else(t_k < t_b, free_flight(q_pre, v_pre, t_k, gp)[0], puck_at(t_k)[0])
                     row = (d_min**2 - ca.sumsqr(X[k][0:2] - pp)) / (2 * d_min)
                     opti.subject_to(row <= s_av[k - 1])
                     opti.subject_to(s_av[k - 1] >= 0)
@@ -335,13 +342,16 @@ class ShotNLP:
                 w[self.idx[name]] = value
         return w
 
-    def make_params(self, x0, u_prev, goal, q0, v0, spin=(0.0, 0.0)):
+    def make_params(self, x0, u_prev, goal, q0, v0, spin=(0.0, 0.0), pre=None, t_b=0.0):
         """x0: robot state (x, y, vx, vy); u_prev: last input (a_x, a_y); goal: the virtual goal
-        (ybar, hbar, xbar, hs, s, beta) of shot_selector.virtual_goal; (q0, v0): puck state now;
-        spin: (w_p, w_R), the puck's and the robot's spins now (rad/s, model.gate_spin)."""
+        (ybar, hbar, xbar, hs, s, beta) of shot_selector.virtual_goal; (q0, v0): puck state now (virtual after
+        a bounce: model.puck_segments); spin: (w_p, w_R), the puck's and the robot's spins now (rad/s,
+        model.gate_spin); pre: the puck's real (q, v) before the bounce at t_b (None: no bounce, t_b 0)."""
+        q_pre, v_pre = pre if pre is not None else (q0, v0)
         return np.concatenate([
             np.asarray(x0, dtype=float), np.asarray(u_prev, dtype=float), np.asarray(goal, dtype=float),
             np.asarray(q0, dtype=float), np.asarray(v0, dtype=float), np.asarray(spin, dtype=float),
+            np.asarray(q_pre, dtype=float), np.asarray(v_pre, dtype=float), [float(t_b)],
         ])
 
     def init_slacks(self, w, p):

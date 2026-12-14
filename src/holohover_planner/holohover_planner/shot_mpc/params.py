@@ -31,7 +31,7 @@ def load_parameters(path):
 
 # ShotParams field -> its parameter under shot_mpc.
 _SHOT_MPC_KEYS = {
-    "N": "N", "t_min": "t_min", "t_max": "t_max", "K": "K", "e": "restitution", "mu": "friction",
+    "N": "N", "t_min": "t_min", "t_max": "t_max", "K": "K", "segments": "segments", "e": "restitution", "mu": "friction",
     "goal_margin": "goal_margin",
     "v_min": "v_min", "eps": "eps", "delta": "delta", "t_clear": "t_clear", "t_react": "t_react",
     "t_ref": "t_ref", "T_ref": "T_ref",
@@ -76,6 +76,7 @@ class ShotParams:
     t_min: float
     t_max: float
     K: int
+    segments: int  # puck segments planned against: 1 strikes before the puck's next wall hit, 2 also after it
     e: float  # robot-puck restitution
     mu: float  # robot-puck Coulomb friction
     spin_gate: float  # rad/s: measured puck and robot spins in the impact, |w| above it taken as 0 (0: spin off)

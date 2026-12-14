@@ -6,7 +6,7 @@ Prediction model shared by the planner, the tracker and the display, in the plan
   with phi(t) = (1 - exp(-gamma t)) / gamma (-> t for gamma -> 0).
 - Exact ZOH map of the robot double integrator with viscous friction (Section 2).
 - Impulsive robot-puck impact with restitution and Coulomb friction (Section 3).
-- Puck prediction up to the first wall hit tau1, and the drawn puck paths.
+- Puck prediction up to the first wall hit tau1, its later segments (puck_segments), and the drawn puck paths.
 
 The flight, ZOH and impact functions use only elementwise operations, so they work
 on numpy arrays and on CasADi symbols alike.
@@ -186,13 +186,21 @@ def invert(sigma, d, v_p_minus, kap):
 @dataclass
 class PuckFlight:
     """Free flight from the puck state (q, v) at time 0, valid until the first wall hit tau1.
-    The planner only strikes before tau1."""
+    The planner only strikes before tau1.
+
+    A later segment of the bounce path (puck_segments) is valid on [t_start, tau1] only: (q, v) is then the
+    virtual state at time 0 whose free flight is the puck's after its wall bounce at t_start, and pre the
+    puck's real flight (q, v) before it, for the NLP's puck avoidance. w: the puck's spin on the segment
+    (None: the measured one)."""
 
     q: np.ndarray  # (2,) position at time 0
     v: np.ndarray  # (2,) velocity at time 0
     tau1: float  # first wall hit, inf if the puck stops before any wall
     wall: str  # wall hit at tau1: 'L', 'R', 'near' (our end), 'far' (opponent end); None if none
     gamma: float
+    t_start: float = 0.0  # the segment starts at this wall bounce (0: now)
+    pre: tuple = None  # (q, v) of the real flight before t_start, None for the first segment
+    w: float = None  # puck spin on the segment, rad/s; None: the measured one
 
     def state_at(self, t):
         return free_flight(self.q, self.v, t, self.gamma)
@@ -220,20 +228,60 @@ def predict(q0, v0, P):
 ##########################
 ### Drawn puck paths   ###
 ##########################
-def wall_bounce(v, wall, P):
+# Normal n towards the puck of each wall, planner frame; t = z x n
+_WALL_NORMALS = {"L": (0.0, -1.0), "R": (0.0, 1.0), "near": (1.0, 0.0), "far": (-1.0, 0.0)}
+
+
+def wall_bounce(v, wall, P, w=None):
     """
     Puck velocity just after a bounce on `wall`: the simulator's friction_restitution law
-    (simulator_collisions.hpp) for a puck without spin (kappa = I / (m r^2) = 1/2):
-        v_n' = -e_w v_n,   v_t' = v_t - sign(v_t) (1 + e_t) / 3 min(|v_t|, 3 mu (1 + e_w) |v_n|)
-    Sliding (|v_t| above the cap) removes c_w |v_n| of tangential speed, whatever the angle.
-    shortcut: the puck's spin is taken as 0; it is read by the simulator (u_t = v_t - r w), not here.
+    (simulator_collisions.hpp walton_impact) for a disc (kappa = I / (m r^2) = 1/2):
+        u_t = v_t - r w,   du = -sign(u_t) (1 + e_t) min(|u_t|, 3 mu (1 + e_w) |v_n|)
+        v_n' = -e_w v_n,   v_t' = v_t + du / 3,   w' = w - 2 du / (3 r)
+    Sliding (|u_t| above the cap) removes c_w |v_n| of tangential speed, whatever the angle.
+    w None: the puck's spin taken as 0, and only v' returned; otherwise (v', w').
     """
-    i = 1 if wall in ("L", "R") else 0
+    n = np.array(_WALL_NORMALS[wall])
+    t = np.array([-n[1], n[0]])
     v = np.array(v, dtype=float)
-    v_n, v_t = v[i], v[1 - i]
-    v[1 - i] = v_t - np.sign(v_t) * (1 + P.e_t_w) / 3 * min(abs(v_t), 3 * P.mu_w * (1 + P.e_w) * abs(v_n))
-    v[i] = -P.e_w * v_n
-    return v
+    v_n, v_t = v @ n, v @ t
+    slip = v_t - P.r_p * (w or 0.0)
+    du = -np.sign(slip) * (1 + P.e_t_w) * min(abs(slip), 3 * P.mu_w * (1 + P.e_w) * abs(v_n))
+    v_out = -P.e_w * v_n * n + (v_t + du / 3) * t
+    if w is None:
+        return v_out
+    return v_out, w - 2 * du / (3 * P.r_p)
+
+
+def puck_segments(q0, v0, P, n, w=0.0):
+    """
+    The first n segments of the puck's bounce path, as PuckFlights in time from now: segment 0 is
+    predict(q0, v0), segment j the flight between the j-th and the (j+1)-th wall hit. Each later
+    one's (q, v) is the virtual state at time 0 of the post-bounce flight: from the bounce state (q_b, v_b)
+    at t_b, q_b + v_b phi(t - t_b) = q + v phi(t) for all t with
+        v = v_b exp(gamma t_b),   q = q_b - v phi(t_b)
+    (phi(t) - phi(t_b) = exp(-gamma t_b) phi(t - t_b)), so the NLP plans a strike after the bounce as one
+    before it. Stops at a goal and when the puck stops before a wall. w: the puck's spin now, carried
+    through the bounces (wall_bounce).
+    """
+    g = P.gamma_p
+    first = predict(q0, v0, P)
+    first.w = w
+    out = [first]
+    while len(out) < n:
+        seg = out[-1]
+        if not np.isfinite(seg.tau1):
+            break
+        q_b, v_b = seg.state_at(seg.tau1)
+        if seg.wall in ("near", "far") and abs(q_b[1]) <= P.h:
+            break  # a goal
+        v_b, w_b = wall_bounce(v_b, seg.wall, P, seg.w)
+        nxt = predict(q_b, v_b, P)  # in time from the bounce
+        v = v_b / flight_decay(seg.tau1, g)
+        q = nxt.q - v * flight_phi(seg.tau1, g)
+        out.append(PuckFlight(q=q, v=v, tau1=seg.tau1 + nxt.tau1, wall=nxt.wall, gamma=g, t_start=seg.tau1,
+                              pre=(seg.q, seg.v), w=w_b))
+    return out
 
 
 def _bounces(q0, v0, P, t_end, max_hits):

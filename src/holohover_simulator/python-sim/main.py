@@ -117,6 +117,9 @@ def main(argv=None):
         shot = p.add_argument_group("shot_mpc")
         shot.add_argument("--workers", type=int, help="solver processes (default: shot_mpc.n_workers of shot_planner_config.yaml; 0: serial)")
         shot.add_argument("--no-tracker", action="store_true", help="apply the plan's inputs open loop")
+        shot.add_argument("--segments", type=int, choices=[1, 2],
+                          help="puck segments planned against: 1 before its next wall hit, 2 also after it "
+                               "(default: shot_mpc.segments of shot_planner_config.yaml)")
         return p
 
     p = run_parser("simulate", "run one episode from a config scenario")
@@ -162,7 +165,9 @@ def main(argv=None):
             parser.error("--input-delay: 0 or more steps")
         config["simulation"]["input_delay"] = args.input_delay
     if args.no_tracker:
-        config["shot_mpc"] = {"tracker": False}
+        config.setdefault("shot_mpc", {})["tracker"] = False
+    if args.segments:
+        config.setdefault("shot_mpc", {})["segments"] = args.segments
     if args.command == "simulate" and args.scenario and args.scenario not in config["scenarios"]:
         parser.error(f"--scenario: one of {', '.join(config['scenarios'])}")
     if args.command == "evaluate":

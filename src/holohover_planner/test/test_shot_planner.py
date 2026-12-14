@@ -53,3 +53,16 @@ def test_advance(P, frame, nlp):
         assert np.allclose(advance(p.sol.X[:, 0], p.t0, p.t0 + k * p.dt, p, None, P.gamma), nodes[k], atol=1e-12)
     x_mid = advance(p.sol.X[:, 0], p.t0, p.t0 + 2.4 * p.dt, p, None, P.gamma)
     assert np.allclose(advance(x_mid, p.t0 + 2.4 * p.dt, p.t0 + 9 * p.dt, p, None, P.gamma), nodes[9], atol=1e-12)
+
+
+def test_puck_age(P, frame, nlp):
+    """A puck state older than max_state_age is still planned from, up to max_puck_age; the robot's is not."""
+    planner = ShotPlanner(P, frame, nlp, max_state_age=0.05, max_puck_age=0.3)
+    robot, puck = bodies(0.0)
+    assert planner.tick(0.2, Body(0.2, robot.x, robot.y, 0.0, 0.0), puck) is not None  # puck 0.2 s old: plans
+    assert planner.plan is not None
+
+    for t, r, p in [(0.4, Body(0.4, robot.x, robot.y, 0.0, 0.0), puck),  # puck 0.4 s old
+                    (0.2, robot, Body(0.2, puck.x, puck.y, 0.0, 0.0))]:  # robot 0.2 s old
+        planner = ShotPlanner(P, frame, nlp, max_state_age=0.05, max_puck_age=0.3)
+        assert planner.tick(t, r, p) is None and planner.plan is None

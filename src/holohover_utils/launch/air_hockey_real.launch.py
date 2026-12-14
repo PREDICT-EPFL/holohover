@@ -12,6 +12,8 @@ start_idle: the planner and the controller start idle (no plan, no acceleration)
 and idle them again with data: -1. Stopping the launch stops the motors (holohover_fc's watchdog).
 record: record every topic to an MCAP bag, /root/data/<name>/<run>_<date>_<time> (docker/data on the host;
 name:= defaults to the experiment's name, run counts up per folder), stopped with the launch.
+bounces: plan only the shots with that many wall bounces: 0 direct, 1 L or R, 2 LR or RL; unset: the cheapest
+of all (ros2 launch holohover_utils air_hockey_real.launch.py record:=true bounces:=1).
 
 Per hovercraft, the experiment file picks the controller (default: control_plan + shot planner):
     controller: {type: lqr, x: 0.0, y: 0.0, yaw: 0.0}             # hold a pose (hovercraft_lqr.launch.py)
@@ -53,6 +55,7 @@ def launch_setup(context):
     experiment_filename = arg('experiment')
     start_idle = arg('start_idle').lower() == 'true'
     record = arg('record').lower() == 'true'
+    bounces = int(arg('bounces') or -1)  # -1: every bounce sequence, the cheapest wins
 
     common = os.path.join(get_package_share_directory('holohover_utils'), 'config', 'common')
     navigation_config = os.path.join(common, 'navigation_config.yaml')
@@ -132,7 +135,8 @@ def launch_setup(context):
                 package='holohover_planner',
                 executable='shot_planner',
                 namespace=name,
-                parameters=[os.path.join(common, 'shot_planner_config.yaml'), {'start_idle': start_idle}],
+                parameters=[os.path.join(common, 'shot_planner_config.yaml'),
+                            {'start_idle': start_idle, 'bounces': bounces}],
                 output='screen',
                 emulate_tty=True,
                 additional_env={'PYTHONUNBUFFERED': '1'},
@@ -147,6 +151,9 @@ def generate_launch_description():
                               description='Planner and controller idle until an episode >= 0 on hN/episode'),
         DeclareLaunchArgument('record', default_value='false', choices=['true', 'false'],
                               description='Record every topic to an MCAP bag'),
+        DeclareLaunchArgument('bounces', default_value='', choices=['', '0', '1', '2'],
+                              description='Only the shots with that many wall bounces (0 direct, 1 L/R, 2 LR/RL); '
+                                          'empty: the cheapest of all'),
         DeclareLaunchArgument('name', default_value='',
                               description="Bag folder under /root/data (default: the experiment's name)"),
         OpaqueFunction(function=launch_setup),

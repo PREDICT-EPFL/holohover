@@ -14,6 +14,9 @@ update). Without a plan, only the outer updates run. Closer than t_commit to the
 sequence is committed, closer than t_stop_replan the plan is no longer re-solved, and a plan whose
 impact passed by more than plan_expiry is dropped.
 
+Every bounce sequence is planned against the puck's next P.segments flight segments (shot_selector): with 2,
+also a strike after the puck's next wall hit, so the robot moves early on a puck that bounces before it is in reach.
+
 A plan starts at the tick's time t (its candidates' t0), from the robot and puck states advanced
 from their stamps to t with the planner's models: the robot under the inputs of the plan being
 followed (the last input without one), the puck in free flight with its wall bounces. Their spins
@@ -28,7 +31,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .shot_mpc.model import discrete_matrices, flight_after, gate_spin, predict, zoh_interval
+from .shot_mpc.model import discrete_matrices, flight_after, gate_spin, puck_segments, zoh_interval
 from .shot_mpc.shot_selector import ShotSelector, label
 
 
@@ -99,27 +102,31 @@ def candidates(selector, plan):
     being followed for its sequence, otherwise the sequence's latest solve if valid, otherwise None. A
     sequence not re-solved at an inner update keeps its result (and its t0) from the last outer update."""
     out = []
-    for s, k in selector.seqs:
-        if plan is not None and plan.key == (s, k):
+    for key in selector.seqs:
+        if plan is not None and plan.key == key:
             entry = plan
         else:
-            entry = selector.candidates.get((s, k))
+            entry = selector.candidates.get(key)
             if entry is not None and not entry.sol.valid:
                 entry = None
-        out.append((label(s, k), entry))
+        out.append((label(*key), entry))
     return out
 
 
 class ShotPlanner:
-    def __init__(self, P, frame, nlp, max_state_age=np.inf, log=None):
+    def __init__(self, P, frame, nlp, max_state_age=np.inf, log=None, bounces=None, max_puck_age=None):
         """P: ShotParams. frame: params.Frame (the attacked goal). nlp: ShotNLP, shared by planners
-        (python-sim builds one per process). max_state_age: s, no planning from older states.
-        log: callable(str) for the plan switches and drops, None for silence."""
+        (python-sim builds one per process). max_state_age: s, no planning from older robot states.
+        max_puck_age: s, the same for the puck (None: max_state_age), whose state is carried to the tick by
+        its free flight (flight_after, wall bounces included): planning goes on through OptiTrack dropouts.
+        log: callable(str) for the plan switches and drops, None for silence.
+        bounces: plan only the shots with that many wall bounces (0, 1 or 2), None: the cheapest of all."""
         self.P, self.frame = P, frame
-        self.selector = ShotSelector(P, nlp)
+        self.selector = ShotSelector(P, nlp, bounces)
         self.labels = [label(*seq) for seq in self.selector.seqs]
         self.outer_every = max(1, int(round(P.inner_hz / P.outer_hz)))
         self.max_state_age = max_state_age
+        self.max_puck_age = max_state_age if max_puck_age is None else max_puck_age
         self.log = log or (lambda message: None)
 
         self.plan = None  # the plan to follow (shot_selector.Plan), planner frame
@@ -172,7 +179,7 @@ class ShotPlanner:
             out = self.none()
 
         fresh = (robot is not None and puck is not None
-                 and max(t - robot.t, t - puck.t) <= self.max_state_age)
+                 and t - robot.t <= self.max_state_age and t - puck.t <= self.max_puck_age)
         if fresh and t >= self.attack_after and (self.plan is not None or outer_tick):
             out = self.update(t, robot, puck, u_prev, outer_tick) or out
         return out
@@ -195,10 +202,14 @@ class ShotPlanner:
 
         committed = self.plan is not None and remaining < P.t_commit
         spin = (gate_spin(puck.w, P), gate_spin(robot.w, P))  # the same in both frames (Frame: rotation by pi)
-        new = self.selector.update(t, xR, u_prev, predict(q, v, P), outer=outer_tick or self.plan is None,
-                                   commit_key=self.plan.key if committed else None, spin=spin)
+        segs = puck_segments(q, v, P, P.segments, spin[0])
+        new = self.selector.update(t, xR, u_prev, segs, outer=outer_tick or self.plan is None,
+                                   commit=self.plan if committed else None, spin=spin)
         if self.contact_pending:  # a contact during the solve: the plans are stale
             return None
+        if new is None and self.plan is not None and self.plan.key is None:  # re-keyed out of every puck segment
+            self.log(f"t={t:.2f}s plan dropped: its impact is off the puck's predicted path")
+            self.reset_plan()
         if new is not None:
             if self.plan is None or new.key != self.plan.key:
                 sol = new.sol

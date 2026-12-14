@@ -187,8 +187,8 @@ class ShotController:
         score = np.full(len(seqs), np.nan)
         valid = np.zeros(len(seqs), dtype=bool)
         chosen = -1
-        for j, (s, k) in enumerate(seqs):
-            plan = selector.candidates.get((s, k))
+        for j, key in enumerate(seqs):
+            plan = selector.candidates.get(key)
             if plan is None:
                 continue
             sol = plan.sol

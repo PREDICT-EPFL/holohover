@@ -13,19 +13,20 @@ def _plan(key, valid, t0=0.0):
 def test_one_entry_per_sequence_in_order(P, nlp):
     sel = ShotSelector(P, nlp)
     out = candidates(sel, None)
-    assert [name for name, _ in out] == ["direct", "L", "R", "LR", "RL"]
+    names = ["direct", "L", "R", "LR", "RL"]
+    assert [name for name, _ in out] == names + [f"{n}+{j}" for j in range(1, P.segments) for n in names]
     assert all(entry is None for _, entry in out)
 
 
 def test_followed_plan_valid_and_invalid_candidates(P, nlp):
     sel = ShotSelector(P, nlp)
-    followed = _plan((1, 1), True, t0=0.0)
-    sel.candidates[(1, 1)] = _plan((1, 1), False, t0=0.05)  # its latest solve failed: the followed plan stays
-    sel.candidates[(0, 0)] = _plan((0, 0), True)
-    sel.candidates[(-1, 1)] = _plan((-1, 1), False)
+    followed = _plan((1, 1, 0), True, t0=0.0)
+    sel.candidates[(1, 1, 0)] = _plan((1, 1, 0), False, t0=0.05)  # its latest solve failed: the followed plan stays
+    sel.candidates[(0, 0, 0)] = _plan((0, 0, 0), True)
+    sel.candidates[(-1, 1, 0)] = _plan((-1, 1, 0), False)
     out = dict(candidates(sel, followed))
     assert out["L"] is followed
-    assert out["direct"] is sel.candidates[(0, 0)]
+    assert out["direct"] is sel.candidates[(0, 0, 0)]
     assert out["R"] is None and out["LR"] is None and out["RL"] is None
 
 
