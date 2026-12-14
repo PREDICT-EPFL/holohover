@@ -25,11 +25,13 @@ private:
 
     State state_estimate;
     StateCovariance covariance_estimate;
+    StateCovariance initial_covariance;
 
 public:
     RigidBody2DEKF(const StateCovariance& Q, const MeasurementCovariance& R,
                    const State& initial_state, const StateCovariance& initial_covariance) :
-        Q(Q), R(R), state_estimate(initial_state), covariance_estimate(initial_covariance) {}
+        Q(Q), R(R), state_estimate(initial_state), covariance_estimate(initial_covariance),
+        initial_covariance(initial_covariance) {}
 
     RigidBody2DEKF(const StateCovariance& Q, const MeasurementCovariance& R,
                    const State& initial_state = State::Zero()) :
@@ -69,6 +71,15 @@ public:
         covariance_estimate = covariance_estimate + timestep / 6.0 * (cov_k1 + 2 * cov_k2 + 2 * cov_k3 + cov_k4);
 
         wrap_angle(state_estimate(2));
+    }
+
+    // Restart at a measured pose, at rest, with the initial covariance
+    void reset(const Measurement& measurement)
+    {
+        state_estimate.setZero();
+        state_estimate.head<3>() = measurement;
+        wrap_angle(state_estimate(2));
+        covariance_estimate = initial_covariance;
     }
 
     void update(const Measurement& measurement)

@@ -41,11 +41,12 @@ if this_dir not in sys.path:
 import experiment_config_parser as ecp_lib
 
 
-# The puck's EKF trusts OptiTrack less than navigation_config.yaml's 1e-6: the puck's velocity noise at rest falls
-# from 1.7 cm/s (std, 9 cm/s max) to 0.34 cm/s (1.6 cm/s max), the noise that made the plans jitter, for about one
-# more OptiTrack sample (4 ms) before a contact is detected and 30 ms instead of 12 ms to settle on the speed after
-# a hit. Offline replay of the EKF on air_hockey_real_20261124_164813 (puck at rest) and _133822 (hits).
-PUCK_EKF = {'sensor_pose_cov_x': 1e-4, 'sensor_pose_cov_y': 1e-4, 'sensor_pose_cov_yaw': 1e-4}
+# The puck's EKF trusts OptiTrack as much as navigation_config.yaml (1e-6). It was 1e-4 (2026-11-24): the velocity
+# noise of a puck at rest fell from 1.7 cm/s (std, 9 cm/s max) to 0.34 cm/s, the noise that made the plans jitter,
+# but the EKF then lags a moving puck: replays of 8_12_26_mel_playing_anticipation/002 and 8_12_26_new_ekf/001
+# (2026-12-08), puck predicted 50 ms ahead from the EKF state vs OptiTrack: 17.5 -> 5.1 mm (median) within 150 ms of
+# a robot hit, errors over 5 cm 2.6% -> 1.2%. Watch for the at-rest jitter again.
+PUCK_EKF = {'sensor_pose_cov_x': 1e-6, 'sensor_pose_cov_y': 1e-6, 'sensor_pose_cov_yaw': 1e-6}
 
 
 def launch_setup(context):

@@ -39,6 +39,8 @@ struct NavigationSettings
     double publish_time_threshold;
     double pose_update_time_threshold;
 
+    double max_prediction_gap;  // navigation node: s between two poses beyond which the EKF restarts at the new pose
+
 };
 
 NavigationSettings load_navigation_settings(rclcpp::Node &node)
@@ -80,6 +82,8 @@ NavigationSettings load_navigation_settings(rclcpp::Node &node)
 
     settings.publish_time_threshold = node.declare_parameter<double>("publish_time_threshold", 30e-3);
     settings.pose_update_time_threshold = node.declare_parameter<double>("pose_update_time_threshold", 45e-3);
+
+    settings.max_prediction_gap = node.declare_parameter<double>("max_prediction_gap", 0.1);
 
     return settings;
 }

@@ -22,7 +22,9 @@ private:
     NavigationSettings navigation_settings;
 
     std::unique_ptr<holohover::RigidBody2DEKF> ekf;
-    rclcpp::Time last_update;
+    rclcpp::Time last_update;  // stamp of the last pose the EKF took (OptiTrack clock)
+    rclcpp::Time last_receive;  // when it arrived (this node's clock): the publishing timeout, whatever the clock offset
+    bool received_pose = false;
 
     holohover_msgs::msg::HolohoverIMUStamped current_imu;
     bool received_imu = false;

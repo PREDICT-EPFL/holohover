@@ -79,7 +79,9 @@ void HolohoverNavigationNode::kalman_predict_step()
 {
     // don't publish if we have not received updates in the last 20ms
     rclcpp::Time current_time = this->now();
-    if ((current_time - last_update).seconds() > 20e-3) return;
+    // no pose for 20 ms: no state. Timed on this node's clock: an OptiTrack clock 20 ms behind (it drifts until the
+    // mocap container restarts) silenced the puck's EKF when this compared now() with the pose stamps
+    if (!received_pose || (current_time - last_receive).seconds() > 20e-3) return;
 
     const holohover::RigidBody2DEKF::State &state = ekf->predict_state((current_time - last_update).seconds());
 
@@ -115,36 +117,35 @@ void HolohoverNavigationNode::mouse_callback(const holohover_msgs::msg::Holohove
     std::ignore = measurement;
 }
 
+// Predict across the gap since the last pose (dropped or missing OptiTrack samples) when it is at most
+// max_prediction_gap, else restart at the pose: the former rule (no prediction once 25 ms had passed, then an update
+// from the stale state with its small covariance) made velocity spikes of tens of m/s when the tracking came back.
 void HolohoverNavigationNode::pose_callback(const geometry_msgs::msg::PoseStamped &measurement)
 {
-    rclcpp::Time current_time = this->now();
-    rclcpp::Time pose_time = measurement.header.stamp;
-    // don't predict if update was too long ago otherwise we diverge
-    if (pose_time >= last_update && (current_time - last_update).seconds() < 25e-3)
-    {
-        ekf->predict((pose_time - last_update).seconds());
-    }
-    else
-    {
-        RCLCPP_INFO_STREAM(this->get_logger(), "EKF - NotPredicting");
-        if (pose_time < last_update) {
-            RCLCPP_INFO_STREAM(this->get_logger(), "Received Message from the past: " << (pose_time - last_update).seconds() * 1e3 << " ms");
-        } 
-        if((current_time - last_update).seconds() >= 25e-3) {
-            RCLCPP_INFO_STREAM(this->get_logger(), "Not predicting because last update was too long ago " << (current_time - last_update).seconds() * 1e3 << " ms");
-        }
-    }
-
-
+    const rclcpp::Time pose_time = measurement.header.stamp;
     tf2::Quaternion q(measurement.pose.orientation.x,
                       measurement.pose.orientation.y,
                       measurement.pose.orientation.z,
                       measurement.pose.orientation.w);
-
     holohover::RigidBody2DEKF::Measurement pose_measurement;
     pose_measurement << measurement.pose.position.x, measurement.pose.position.y, tf2::getYaw(q);
-    ekf->update(pose_measurement);
+
+    const double gap = received_pose ? (pose_time - last_update).seconds() : 0.0;
+    if (received_pose && gap <= 0.0) {
+        RCLCPP_INFO_STREAM(this->get_logger(), "EKF - pose not newer than the last one (" << gap * 1e3 << " ms), dropped");
+        return;
+    }
+    if (!received_pose || gap > navigation_settings.max_prediction_gap) {
+        if (received_pose)
+            RCLCPP_INFO_STREAM(this->get_logger(), "EKF - no pose for " << gap * 1e3 << " ms, restarting at the new pose");
+        ekf->reset(pose_measurement);
+        received_pose = true;
+    } else {
+        ekf->predict(gap);
+        ekf->update(pose_measurement);
+    }
     last_update = pose_time;
+    last_receive = this->now();
 }
 
 void HolohoverNavigationNode::control_callback(const holohover_msgs::msg::HolohoverControlStamped &control)

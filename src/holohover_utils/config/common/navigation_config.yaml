@@ -37,3 +37,5 @@
     sensor_pose_cov_x: 1e-6
     sensor_pose_cov_y: 1e-6
     sensor_pose_cov_yaw: 1e-6
+
+    max_prediction_gap: 0.1  # s without a pose beyond which the EKF restarts at the next pose (else it predicts across)
