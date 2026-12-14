@@ -3,7 +3,9 @@
 /**:
   ros__parameters:
     attack_goal: left        # goal attacked: left (x = -width/2) or right (x = +width/2), table frame
-    max_state_age: 0.05      # s: no planning from older robot or puck states
+    max_state_age: 0.05      # s: no planning from older robot states
+    max_puck_age: 0.3        # s: the same for the puck, carried to the tick by its free flight: planning goes on when
+                             # OptiTrack loses it or /puck/pose drops a mis-solved puck (puck_z_plane, up to ~0.85 s)
 
     table:
       width: 2.225          # the real table: walls' faces 2.204 x 1.102 (measured 2026-11-24) + 2 wall_inset
@@ -47,6 +49,8 @@
       t_min: 0.05
       t_max: 1.0
       K: 2                   # at most K wall bounces of the shot
+      segments: 2            # puck segments struck at: 1 before the puck's next wall hit only, 2 also between that
+                             # hit and the next (one bounce of anticipation): one MPC per bounce sequence and segment
       restitution: 0.62       # robot-puck, with puck.mass: kappa 1.384 of the real shots (Box2D puck: 0.61 at 23.8 g)
       friction: 0.0632       # Coulomb friction of the robot-puck contact (not table.friction): Box2D's
                              # sqrt(0.02 * 0.2), the puck's and the hovercraft's (Box2D's default)

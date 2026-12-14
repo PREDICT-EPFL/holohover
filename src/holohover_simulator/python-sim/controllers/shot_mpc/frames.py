@@ -52,6 +52,8 @@ def planner_parameters(config):
         "puck.mass": pck["mass"], "puck.radius": pck["radius"], "shot_mpc.restitution": RESTITUTION,
         "shot_mpc.friction": FRICTION,
     })
+    if "segments" in config.get("shot_mpc", {}):  # main.py --segments
+        p["shot_mpc.segments"] = config["shot_mpc"]["segments"]
     return p
 
 

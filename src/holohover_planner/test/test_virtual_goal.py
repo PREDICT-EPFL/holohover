@@ -17,7 +17,7 @@ WALLS = [(1.0, 0.0, 0.0), (0.9, 0.0, 0.0), (0.7, 0.0, 0.0), (0.884, 0.070, 0.458
 
 
 @pytest.mark.parametrize("wall", WALLS)
-@pytest.mark.parametrize("s,k", sequences(2))
+@pytest.mark.parametrize("s,k", [key[:2] for key in sequences(2)])
 def test_virtual_goal_scores(P, wall, s, k):
     P = replace(P, e_w=wall[0], mu_w=wall[1], e_t_w=wall[2])
     ybar, hbar, xbar, hs, _, _ = virtual_goal(s, k, P)

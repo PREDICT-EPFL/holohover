@@ -12,7 +12,7 @@ from holohover_planner.shot_mpc.shot_selector import sequences, label, virtual_g
 WALL_OF_INDEX = {1: "R", 4: "L"}
 
 
-@pytest.mark.parametrize("s,k", sequences(2))
+@pytest.mark.parametrize("s,k", [key[:2] for key in sequences(2)])
 def test_virtual_goal_scores(physics, P, s, k):
     p_c = np.array([0.6, 0.1])
     ybar = virtual_goal(s, k, P)[0]  # python-sim's walls are frictionless: x_bar = x_g

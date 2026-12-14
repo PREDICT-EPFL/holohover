@@ -46,7 +46,7 @@ from .shot_mpc.shot_nlp import ShotNLP
 from .shot_planner import Body, ShotPlanner
 
 # The node's own parameters, besides ShotParams' (PARAMETERS); start_idle is the launch file's (default false)
-NODE_PARAMETERS = ("attack_goal", "max_state_age", "shot_mpc.n_workers", "contact.dv", "contact.margin",
+NODE_PARAMETERS = ("attack_goal", "max_state_age", "max_puck_age", "shot_mpc.n_workers", "contact.dv", "contact.margin",
                    "contact.lookback")
 
 
@@ -105,7 +105,10 @@ class ShotPlannerNode(Node):
         self.get_logger().info(
             f"shot NLP: {self.nlp.nw} variables, built in {time.perf_counter() - t_build:.1f} s, "
             + (f"{pool.n_workers} solver processes" if pool else "serial solves"))
-        self.planner = ShotPlanner(P, frame, self.nlp, max_state_age=max_age, log=self.get_logger().info)
+        bounces = self.declare_parameter("bounces", -1).value  # only the shots with that many bounces, -1: all
+        self.planner = ShotPlanner(P, frame, self.nlp, max_state_age=max_age, max_puck_age=p["max_puck_age"],
+                                   log=self.get_logger().info,
+                                   bounces=None if bounces < 0 else bounces)
         self.active = not self.declare_parameter("start_idle", False).value  # idle: no planning (episode -1)
 
         self.robot = None  # latest Body of the hovercraft
@@ -125,7 +128,8 @@ class ShotPlannerNode(Node):
         self.create_subscription(Int32, "episode", self.episode_callback, 10, callback_group=sensors)
         self.period = 1.0 / P.inner_hz
         self.create_timer(self.period, self.planning_tick, callback_group=MutuallyExclusiveCallbackGroup())
-        self.get_logger().info(f"planning at {P.inner_hz:g} Hz, all sequences every {self.planner.outer_every} ticks")
+        self.get_logger().info(f"planning at {P.inner_hz:g} Hz, sequences {', '.join(self.planner.labels)} "
+                               f"every {self.planner.outer_every} ticks")
 
     def parameters(self, names):
         """The values of the parameters `names`, all required (shot_planner_config.yaml): no defaults."""
