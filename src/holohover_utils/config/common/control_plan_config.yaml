@@ -6,8 +6,8 @@
     period: 0.01
     plan_expiry: 0.1           # s past the planned impact without a new plan: back to defence
 
-    # Bounds of the commanded accelerations (a_x, a_y, w_dot_z): the planner's force_max / mass and
-    # force_max[2] / (0.5 mass radius^2) (shot_planner_config.yaml)
+    # Bounds of the commanded accelerations (a_x, a_y, w_dot_z): 0.4414 N / mass (the planner plans with 85% of it,
+    # its force_max) and force_max[2] / (0.5 mass radius^2) (shot_planner_config.yaml)
     acc_max: [3.017, 3.017, 17.58]
 
     tracker:                   # tracking QP (holohover_control/tracker.py)

@@ -23,7 +23,10 @@
     robot:
       mass: 0.1463           # holohover_params_new.yaml
       radius: 0.07
-      force_max: [0.4414, 0.4414, 0.0063]   # python-sim's accelerations (0.35 N / 0.116 kg)
+      force_max: [0.375, 0.375, 0.0063]     # 85% of the tracker's acc_max (3.017 m/s^2 = 0.4414 N, python-sim's
+                                            # 0.35 N / 0.116 kg): headroom to correct. At 0.4414 the real robot's
+                                            # commands sat at the limit 93% of the last 150 ms before contact
+                                            # (8_12_26_new_ekf_v2/003); control_plan_config.yaml keeps 3.017
 
     puck:
       mass: 0.025         # the real puck weighs 23.8 g; with restitution 0.62 the impact gain kappa = 1.384 of the real
@@ -75,7 +78,7 @@
         outer_hz: 20.0       # all bounce sequences (5.0 before 2026-12-02: attacks started only on these ticks)
         inner_hz: 20.0       # the chosen sequence; the planning timer
       t_commit: 0.15
-      t_stop_replan: 0.06
+      t_stop_replan: 0.03    # was 0.06: the last plan was 60-110 ms old at contact (8_12_26_new_ekf_v2/003)
       plan_expiry: 0.1
       contact_cooldown: 0.5
       sigma_init: 1.0

@@ -8,4 +8,7 @@
     tracker:
       Q:   [1.0e4, 1.0e4, 0.0, 1.0e2, 1.0e2, 1.0]   # yaw angle weight 0: heading free, rate damped
       Q_f: [1.0e6, 1.0e6, 0.0, 1.0e4, 1.0e4, 1.0]
-      R:   [0.01, 0.01, 12.0]                        # gentle yaw-rate damping (~2-4 1/s)
+      R:   [1.0, 1.0, 12.0]                          # xy 0.01 -> 1.0 (2026-12-09): at 0.01, ~1 mm of error took the
+                                                     # whole +-3.017 range and the QP chattered between the bounds
+                                                     # (~28 sign changes/s before contact, 8_12_26_new_ekf_v2/v3);
+                                                     # now ~3 mm per 1 m/s^2. Yaw: gentle yaw-rate damping (~2-4 1/s)
