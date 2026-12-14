@@ -4,8 +4,12 @@ OptitrackInterfaceNode::OptitrackInterfaceNode() :
     Node("optitrack_interface"),
     simulation_settings(load_simulation_settings(*this)),
     // the real table's marker is on a corner, the simulator's table pose is the centre
-    table_center(declare_parameter<std::vector<double>>("table_center", {0.0, 0.0}))
+    table_center(declare_parameter<std::vector<double>>("table_center", {0.0, 0.0})),
+    puck_z_plane(declare_parameter<std::vector<double>>("puck_z_plane", std::vector<double>{})),
+    puck_z_tolerance(declare_parameter<double>("puck_z_tolerance", 0.02))
 {
+    if (!puck_z_plane.empty() && puck_z_plane.size() != 3)
+        throw std::invalid_argument("puck_z_plane: [z0, a, b] or empty");
     init_topics();
 }
 
@@ -94,8 +98,23 @@ geometry_msgs::msg::PoseStamped OptitrackInterfaceNode::to_table_frame(const geo
 // Update Sep 30: puck simulation
 void OptitrackInterfaceNode::puck_raw_pose_callback(const geometry_msgs::msg::PoseStamped &raw_pose)
 {
-    puck_pose_publisher->publish(to_table_frame(raw_pose));
-    publish_shifted(raw_pose, puck_shifted_publishers);
+    if (!is_initialized)
+        return;
+
+    publish_shifted(raw_pose, puck_shifted_publishers);  // every sample, the rejected ones included
+    const auto pose = to_table_frame(raw_pose);
+    if (!puck_z_plane.empty()) {
+        const double z = raw_pose.pose.position.z - table_pose.pose.position.z;
+        const double z_table = puck_z_plane[0] + puck_z_plane[1] * pose.pose.position.x
+                                               + puck_z_plane[2] * pose.pose.position.y;
+        if (std::abs(z - z_table) > puck_z_tolerance) {
+            puck_rejected++;
+            RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 5000, "puck: %zu OptiTrack poses rejected (height %.0f mm off the table)",
+                                 puck_rejected, 1e3 * (z - z_table));
+            return;
+        }
+    }
+    puck_pose_publisher->publish(pose);
 }
 
 

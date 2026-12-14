@@ -11,13 +11,19 @@ mocap_node:
                 pose: optitrack/h2_pose_raw
             '28': # <- Holohover's Streaming ID from Motive
                 pose: optitrack/h3_pose_raw
+                health: optitrack/h3_health
+                health_expected_markers: 5
             '20': # <- HolohoverTable's Streaming ID from Motive
                 pose: optitrack/table_pose_raw
+                health: optitrack/table_health
+                health_expected_markers: 4
                 tf: "true"
                 parent_frame_id: world
                 child_frame_id: table_mocap
             '56': # <- Puck's Streaming ID from Motive
                 pose: optitrack/puck_pose_raw
+                health: optitrack/puck_health
+                health_expected_markers: 10
                 tf: "true"
                 parent_frame_id: world
                 child_frame_id: puck_mocap

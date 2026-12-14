@@ -61,13 +61,15 @@ def launch_setup(context):
     if any(sim_config['simulated']):
         raise RuntimeError(f"{experiment_filename}: every hovercraft must be real (simulate: false)")
     print(f"Air hockey on the real table, experiment {experiment_filename}")
+    table = {'table_center': ecp.data['experiment'].get('table_center', [0.0, 0.0])}
+    if 'puck_z_plane' in ecp.data['experiment']:  # the puck height gate (optitrack_interface_node.hpp)
+        table['puck_z_plane'] = [float(c) for c in ecp.data['experiment']['puck_z_plane']]
 
     ld = [
         Node(
             package='holohover_utils',
             executable='optitrack_interface',
-            parameters=[os.path.join(common, 'simulation_config.yaml'), sim_config,
-                        {'table_center': ecp.data['experiment'].get('table_center', [0.0, 0.0])}],
+            parameters=[os.path.join(common, 'simulation_config.yaml'), sim_config, table],
             output='screen',
         ),
         Node(

@@ -8,6 +8,11 @@ experiment:
   rviz_props_file: "common/holohover_params_new.yaml"
   # the table centre in the table marker's frame (marker on the -x, -y corner): poses are centred on the table
   table_center: [0.942, 0.504]  # measured 2026-11-24, puck against the 4 walls (docker/data/table_center_calib.py)
+  # The puck's height on the table (/optitrack/puck_pose_raw_shifted z = z0 + a x + b y, table frame): /puck/pose
+  # drops the OptiTrack poses more than 2 cm off it (mis-solved puck). Fitted 2026-12-08 on the
+  # 8_12_26_mel_playing_anticipation bags 001 and 002 (agree to 0.5 mm; good samples within +-3 mm). Refit if the table
+  # marker moves. Remove the line to turn the gate off.
+  puck_z_plane: [-0.0525, -0.0300, 0.0113]
 
 hovercraft:
   - name: h3

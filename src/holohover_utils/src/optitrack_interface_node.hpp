@@ -22,6 +22,14 @@ private:
     geometry_msgs::msg::PoseStamped table_pose;
     std::vector<double> table_center;  // the table frame's origin in the table marker's frame
 
+    // Puck height gate: OptiTrack sometimes solves the puck tens of cm too low and tilted for hundreds of ms, its x, y
+    // then off by 10-16 cm as a block (smooth, so only the height shows it). /puck/pose drops the samples whose height
+    // (as in _pose_raw_shifted: above the table marker) is off the plane z0 + a x + b y (table frame) by more than
+    // puck_z_tolerance. puck_z_plane = [z0, a, b]; empty (the default, e.g. in simulation): no gate.
+    std::vector<double> puck_z_plane;
+    double puck_z_tolerance;
+    size_t puck_rejected = 0;
+
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr table_raw_pose_subscription;
 
     std::vector<rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr> hovercraft_raw_pose_subscriptions;

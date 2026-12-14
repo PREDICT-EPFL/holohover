@@ -7,6 +7,7 @@ experiment:
   machine: master
   rviz_props_file: "common/holohover_params_new.yaml"
   table_center: [0.942, 0.504]  # same as air_hockey_real.yaml
+  puck_z_plane: [-0.0525, -0.0300, 0.0113]  # same as air_hockey_real.yaml
 
 hovercraft:
   - name: h3
