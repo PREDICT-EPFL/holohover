@@ -54,6 +54,7 @@ install(DIRECTORY
 
 install(PROGRAMS
   scripts/impact_comparison.py
+  scripts/hit_comparison.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

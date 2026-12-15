@@ -9,9 +9,10 @@
 //   walton:               Walton impact (normal restitution e_n, Coulomb friction mu,
 //                         tangential restitution e_t), the model fitted by identification/ (see model.py there)
 //
-// The same impact law serves both contacts: it is solved in the frame of the surface that is hit, moving with the
-// velocity of its contact point (zero for a wall). There the hovercraft is a stationary wall and the puck carries
-// all the energy; the hovercraft (~6x heavier than the 23.8 g puck) gets the opposite impulse back.
+// Walton at a wall: solved in the frame of the wall (walton_impact, bounce_puck).
+// Walton at the hovercraft: the two-body law (walton_two_body), both bodies recoil and spin, with their Box2D masses
+// and inertias. It is the law fitted on the puck-hovercraft hits (identification/robot_hits.py impact()), so its
+// e_n, mu, e_t are the identified ones as they are.
 
 #include <box2d/box2d.h>
 #include <rclcpp/rclcpp.hpp>
@@ -98,6 +99,33 @@ inline b2Vec2 bounce_puck(b2Body *puck, b2Vec2 n, b2Vec2 surface_v, const Collis
     puck->SetLinearVelocity(v + surface_v);
     puck->SetAngularVelocity(w);
     return puck->GetMass() * (v + surface_v - v0);
+}
+
+// Walton impact between the puck and a second dynamic body (the hovercraft) touching at `point`, n: unit normal
+// from the other body to the puck. Same law as robot_hits.py impact():
+//   u = relative velocity of the two contact points, u_n = u.n < 0 (approaching), u_t = u.t (slip)
+//   P_n = -(1 + e_n) M_n u_n,   P_t = -sign(u_t) (1 + e_t) min(M_t |u_t|, mu P_n)
+//   1/M_k = 1/m_p + 1/m_o + (r_p x k)^2 / I_p + (r_o x k)^2 / I_o   (k = n, t; r: centre -> contact point)
+// The impulse P_n n + P_t t goes to the puck, its opposite to the other body, both at `point`.
+inline void walton_two_body(b2Body *puck, b2Body *other, b2Vec2 n, b2Vec2 point, const CollisionParams &c)
+{
+    const b2Vec2 t(-n.y, n.x);
+    const b2Vec2 rp = point - puck->GetWorldCenter(), ro = point - other->GetWorldCenter();
+    const b2Vec2 u = puck->GetLinearVelocityFromWorldPoint(point) - other->GetLinearVelocityFromWorldPoint(point);
+    const float un = b2Dot(u, n), ut = b2Dot(u, t);
+    if (un >= 0) return;
+    const float mp = puck->GetMass(), mo = other->GetMass();
+    const float Ip = puck->GetInertia() - mp * puck->GetLocalCenter().LengthSquared();   // about the centre of mass
+    const float Io = other->GetInertia() - mo * other->GetLocalCenter().LengthSquared();
+    const auto inv_m = [&](b2Vec2 k) {
+        const float cp = b2Cross(rp, k), co = b2Cross(ro, k);
+        return 1 / mp + 1 / mo + cp * cp / Ip + co * co / Io;
+    };
+    const float Pn = float(-(1 + c.e_n)) * un / inv_m(n);
+    const float Pt = -std::copysign(1.0f, ut) * float(1 + c.e_t) * std::min(std::abs(ut) / inv_m(t), float(c.mu) * Pn);
+    const b2Vec2 P = Pn * n + Pt * t;
+    puck->ApplyLinearImpulse(P, point, true);
+    other->ApplyLinearImpulse(-P, point, true);
 }
 
 // The real puck: weighed 2026-12-01. Its restitution in the box2d model (the hovercraft-puck contact, whose fixture
@@ -190,9 +218,13 @@ public:
         const b2Vec2 n = p.puck_is_a ? -m.normal : m.normal;  // the manifold normal points from A to B
         const b2Vec2 point = m.points[0];
         b2Body *other = p.other->GetBody();
-        const b2Vec2 impulse = bounce_puck(p.puck->GetBody(), n, other->GetLinearVelocityFromWorldPoint(point), *c);
-        if (p.hovercraft)
-            other->ApplyLinearImpulse(-impulse, point, true);
+        if (p.hovercraft && c->model == CollisionModel::walton)
+            walton_two_body(p.puck->GetBody(), other, n, point, *c);
+        else {
+            const b2Vec2 impulse = bounce_puck(p.puck->GetBody(), n, other->GetLinearVelocityFromWorldPoint(point), *c);
+            if (p.hovercraft)
+                other->ApplyLinearImpulse(-impulse, point, true);
+        }
     }
 
     void EndContact(b2Contact *contact) override {

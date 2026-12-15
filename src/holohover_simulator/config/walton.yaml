@@ -1,8 +1,9 @@
 # Puck bounces with <contact>_collision_model: walton (contact: wall, hovercraft)
-# Walton impact (Walton 1993; same law as Domenech-Carbo 2022), the wall model of identification/model.py,
-# solved relative to the surface that is hit (the hovercraft is a moving wall):
+# Walton impact (Walton 1993; same law as Domenech-Carbo 2022). Wall: the wall model of identification/model.py,
+# solved relative to the wall:
 #   v_n' = -e_n v_n
 #   u_t' = u_t - sign(u_t) (1 + e_t) min(|u_t|, mu (1 + e_n) |v_n| (1 + kappa) / kappa),   u_t = v_t - r w
+# Hovercraft: the same law between two moving bodies (simulator_collisions.hpp walton_two_body)
 /**:
   ros__parameters:
     walton:
@@ -13,8 +14,10 @@
         mu: 0.070    # friction
         e_t: 0.458   # tangential restitution
 
-      # TODO: not identified: initial guesses of identification/config.yaml
+      # Two-body law (walton_two_body: both bodies recoil and spin). Identified 2026-12-08 on 235 puck-hovercraft
+      # hits, hovercraft spinning at 0 to +-12 rad/s (docker/data/collisions-robot-puck, regimes.py):
+      # e_n fit of all hits, mu from the sliding hits (+-0.005), e_t from the sticking ones (-0.03 +- 0.03 -> 0)
       hovercraft:
-        e_n: 0.85
-        mu: 0.20
-        e_t: 0.30
+        e_n: 0.705
+        mu: 0.082
+        e_t: 0.0

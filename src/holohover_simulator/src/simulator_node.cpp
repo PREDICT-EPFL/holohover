@@ -121,6 +121,12 @@ void SimulatorNode::init_hovercraft()
         bodyDef.angularVelocity = simulation_settings.start_position_w[i];
         body_ptr body(world->CreateBody(&bodyDef), world);
         body->CreateFixture(&hovercraft_shape, density);
+        // Box2D would take a uniform disc (m r^2 / 2 = 0.36e-3 kg m^2): use the props inertia, as the controller's
+        // torques (ApplyTorque) and the identified puck-hovercraft impact law do
+        b2MassData mass_data;
+        body->GetMassData(&mass_data);
+        mass_data.I = float(holohover_props_vec.back().inertia) + mass_data.mass * mass_data.center.LengthSquared();
+        body->SetMassData(&mass_data);
         body->GetUserData().pointer = reinterpret_cast<uintptr_t>("hovercraft");    // Update Sep 30: collision detector
         hovercraft_bodies.push_back(std::move(body));
 
