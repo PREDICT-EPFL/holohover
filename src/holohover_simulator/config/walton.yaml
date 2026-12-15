@@ -8,11 +8,13 @@
   ros__parameters:
     walton:
     
-      # identify.py fit of puck_id_2026-10-13_18-15-39 (38 wall impacts; 1 sigma: 0.001, 0.0004, 0.005)
+      # Per-impact fit of the 83 wall impacts of the 2026-11-28 shot-angle bags (docker/data/collisions-puck/*_angle*,
+      # wall_regimes.py): e_n mean 0.898 +- 0.004, mu from the sliding impacts 0.0708 +- 0.0033, e_t from the sticking
+      # ones 0.36 +- 0.03 (bootstrap). Was the identify.py fit of puck_id_2026-10-13_18-15-39: 0.884, 0.070, 0.458
       wall:
-        e_n: 0.884   # normal restitution
-        mu: 0.070    # friction
-        e_t: 0.458   # tangential restitution
+        e_n: 0.898   # normal restitution
+        mu: 0.071    # friction
+        e_t: 0.36    # tangential restitution
 
       # Two-body law (walton_two_body: both bodies recoil and spin). Identified 2026-12-08 on 235 puck-hovercraft
       # hits, hovercraft spinning at 0 to +-12 rad/s (docker/data/collisions-robot-puck, regimes.py):

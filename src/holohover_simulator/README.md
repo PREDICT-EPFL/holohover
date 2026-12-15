@@ -28,7 +28,7 @@ The puck's bounce on the walls and on the hovercraft is chosen separately with t
 | `elastic` | `v_n' = -e v_n`, tangential velocity and spin unchanged |
 | `walton` | normal restitution `e_n`, Coulomb friction `mu`, tangential restitution `e_t`: couples the puck's spin and tangential velocity. The model fitted by [identification/](identification/README.md) |
 
-The coefficients are in [config/elastic.yaml](config/elastic.yaml) and [config/walton.yaml](config/walton.yaml). The wall ones are fitted on `puck_id_2026-10-13_18-15-39`. The hovercraft ones (`e_n` 0.705, `mu` 0.082, `e_t` 0) are fitted on the 235 puck-hovercraft hits of 2026-12-08, and there `walton` is the two-body law: both bodies recoil and spin, with the hovercraft's props mass and inertia.
+The coefficients are in [config/elastic.yaml](config/elastic.yaml) and [config/walton.yaml](config/walton.yaml). The wall ones are fitted per regime on the 83 wall impacts of the 2026-11-28 shot-angle bags (`e_n` 0.898, `mu` 0.071, `e_t` 0.36; `scripts/wall_comparison.py` replays them). The hovercraft ones (`e_n` 0.705, `mu` 0.082, `e_t` 0) are fitted on the 235 puck-hovercraft hits of 2026-12-08, and there `walton` is the two-body law: both bodies recoil and spin, with the hovercraft's props mass and inertia.
 
 `scripts/hit_comparison.py <hits.yaml>` replays the measured hits through `collision_replay` and gives the RMS puck exit error:
 
