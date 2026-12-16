@@ -54,11 +54,34 @@ def virtual_goal(s, k, P):
     mirrored wall by 1 / e_w^j makes the unfolded path straight again, with the same x(t):
         y_bar = s w (1 + 2 / e_w + ... + 2 / e_w^(k-1) + 1 / e_w^k),   h_bar = h_eff / e_w^k
     e.g. y_bar = 2 s k w and h_bar = h_eff for elastic walls (e_w = 1).
+
+    Wall friction (model.wall_bounce, sliding): the i-th bounce also removes c_w |v_y| of v_x, with
+    |v_y| = e_w^(i-1) dY/dt in the stretched coordinate Y. Both decay at gamma, so x lags the free flight
+    by c_w sum_i e_w^(i-1) (Y - Y_i) after the bounces i, and at the goal centre (Y = Y_bar) by c_w G,
+    a constant of B: the shot aimed at the goal centre aims at (x_bar, y_bar), x_bar = x_g + c_w G, and
+    reaches it in the T_B of that unfolded shot. The mouth narrows with the angle, since the last cotangent
+    |v_x / v_y| = (v_x - c_w S |v_y|) / (e_w^k |v_y|), S = sum_i e_w^(i-1): the aim row of ShotNLP is
+        |aim| <= h_bar v_x - h_s v_y,   h_s = s h_bar c_w S
+    Exact while every bounce slides (|v_x| > 3 mu_w (1 + e_w) |v_y|, at most ~68 deg from the x axis).
+
+    The later bounces slide forward while v_x >= beta |v_y| (docs/puck_collision_models.md, Section 5),
+        beta = c_w (1 + e_w + ... + e_w^(k-2)) + lam e_w^(k-1),   lam = 3 mu_w (1 + e_w)
+    for the k-th (the strictest); the first bounce depends on the hit's spin (ShotNLP's regime rows).
+
+    Returns (y_bar, h_bar, x_bar, h_s, s, beta); (0, h_eff, x_g, 0, 0, 0) for the direct shot, beta 0 for k = 1.
     """
     if k == 0:
-        return 0.0, P.h_eff
-    stretch = sum(2 / P.e_w**j for j in range(1, k)) + 1 / P.e_w**k
-    return s * P.w * (1 + stretch), P.h_eff / P.e_w**k
+        return 0.0, P.h_eff, P.x_g, 0.0, 0, 0.0
+    e = P.e_w
+    stretch = sum(2 / e**j for j in range(1, k)) + 1 / e**k
+    hbar = P.h_eff / e**k
+    # Y_bar - Y_i: stretched y from the i-th bounce to the goal centre
+    to_goal = [P.w * (sum(2 / e**m for m in range(i, k)) + 1 / e**k) for i in range(1, k + 1)]
+    G = sum(e ** (i - 1) * d for i, d in enumerate(to_goal, start=1))
+    S = sum(e ** (i - 1) for i in range(1, k + 1))
+    lam = 3 * P.mu_w * (1 + e)
+    beta = P.c_w * sum(e**j for j in range(k - 1)) + lam * e ** (k - 1) if k >= 2 else 0.0
+    return s * P.w * (1 + stretch), hbar, P.x_g + P.c_w * G, s * hbar * P.c_w * S, s, beta
 
 
 #############
@@ -108,11 +131,11 @@ class SelectorLog:
 ##########################
 ### One sequence P(B)  ###
 ##########################
-def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm):
+def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm, spin=(0.0, 0.0)):
     """
     Solve P(B) for one B = (s, k), with t_lo <= t_f <= t_hi: warm start from
     warm = (Solution, t0) of B's stored plan if there is one; if not, or if it fails,
-    cold starts with t_f seeds, keeping the cheapest valid one. Returns (best Solution
+    cold starts with t_f seeds, keeping the cheapest valid one. spin: (w_p, w_R) of ShotNLP.make_params. Returns (best Solution
     or None, wall time of all its solves, start), start being "warm", "cold" or "warm+cold"
     (the warm start failed) for the solves run (None if none). Free of selector state,
     so that it can run in a worker process (solve_pool).
@@ -121,8 +144,8 @@ def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm):
     best = None
     t_spent = 0.0  # all solves for this key, including every cold seed
     start = None
-    ybar, hbar = virtual_goal(*key, P)
-    p = nlp.make_params(xR, u_prev, ybar, hbar, puck.q, puck.v)
+    goal = virtual_goal(*key, P)
+    p = nlp.make_params(xR, u_prev, goal, puck.q, puck.v, spin)
     if warm is not None:
         sol, t0 = warm
         w0 = nlp.warm_guess(sol, t_now - t0, xR, t_lo, t_hi)
@@ -135,7 +158,7 @@ def solve_sequence(nlp, key, t_now, xR, u_prev, puck, t_lo, t_hi, warm):
         n_seeds = max(1, P.n_tf_seeds)
         seeds = np.linspace(t_lo, t_hi, n_seeds + 2)[1:-1] if n_seeds > 1 else [0.5 * (t_lo + t_hi)]
         for tf0 in seeds:
-            w0 = nlp.init_slacks(nlp.cold_guess(xR, puck, ybar, tf0), p)
+            w0 = nlp.init_slacks(nlp.cold_guess(xR, puck, goal, tf0, spin), p)
             sol = nlp.solve(w0, p, t_lo, t_hi, cold=True)
             t_spent += sol.t_wall
             if best is None or (sol.valid and (not best.valid or sol.cost < best.cost)):
@@ -171,7 +194,7 @@ class ShotSelector:
         x_hi = puck.state_at(t_hi)[0][0]
         return min(x_lo, x_hi) <= self.P.x_mid + self.P.r_p
 
-    def _solve_keys(self, keys, t_now, xR, u_prev, puck, log):
+    def _solve_keys(self, keys, t_now, xR, u_prev, puck, log, spin):
         """solve_sequence of every key: {key: (best Solution or None, t_spent, start)}, empty if no shot
         is possible (log.skip says why). Several keys run in parallel in nlp.pool when started (log.parallel)."""
         # t_min <= t_f <= min(t_max, tau1): strike before the puck's next wall hit (Section 5)
@@ -186,7 +209,7 @@ class ShotSelector:
         for key in keys:
             plan = self.store.get(key)
             warm = (plan.sol, plan.t0) if plan is not None else None
-            tasks.append((key, t_now, xR, u_prev, puck, t_lo, t_hi, warm))
+            tasks.append((key, t_now, xR, u_prev, puck, t_lo, t_hi, warm, spin))
         log.parallel = self.nlp.pool is not None and len(tasks) > 1
         if log.parallel:
             results = self.nlp.pool.map(solve_sequence, tasks)
@@ -194,11 +217,12 @@ class ShotSelector:
             results = [solve_sequence(self.nlp, *task) for task in tasks]
         return dict(zip(keys, results))
 
-    def update(self, t_now, xR, u_prev, puck, outer=True, commit_key=None):
+    def update(self, t_now, xR, u_prev, puck, outer=True, commit_key=None, spin=(0.0, 0.0)):
         """
         One planning update. With outer=True every sequence is solved and the one with
         the lowest inner cost J*(B) is selected; otherwise only the current (or committed)
-        sequence is re-solved. xR = (x, y, vx, vy), u_prev = (a_x, a_y), puck: PuckFlight.
+        sequence is re-solved. xR = (x, y, vx, vy), u_prev = (a_x, a_y), puck: PuckFlight,
+        spin = (w_p, w_R) the puck's and robot's spins (rad/s, already gated: model.gate_spin).
         Returns the chosen valid Plan or None.
         """
         t_start = time.perf_counter()
@@ -210,7 +234,7 @@ class ShotSelector:
         else:
             keys, log.kind = [self.key_prev], "inner"
 
-        results = self._solve_keys(keys, t_now, xR, u_prev, puck, log)
+        results = self._solve_keys(keys, t_now, xR, u_prev, puck, log, tuple(spin))
         chosen = None
         for key in keys:
             sol, t_spent, start = results.get(key, (None, 0.0, None))

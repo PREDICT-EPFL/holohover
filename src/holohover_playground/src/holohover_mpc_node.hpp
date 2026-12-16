@@ -8,7 +8,6 @@
 #include "holohover_common/models/holohover_model.hpp"
 
 #include "rclcpp/rclcpp.hpp"
-#include "geometry_msgs/msg/pose2_d.hpp"
 #include "holohover_msgs/msg/holohover_state_stamped.hpp"
 #include "holohover_msgs/msg/holohover_control_stamped.hpp"
 #include "holohover_common/utils/holohover_props.hpp"

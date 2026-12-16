@@ -16,7 +16,8 @@ impact passed by more than plan_expiry is dropped.
 
 A plan starts at the tick's time t (its candidates' t0), from the robot and puck states advanced
 from their stamps to t with the planner's models: the robot under the inputs of the plan being
-followed (the last input without one), the puck in free flight with its wall bounces.
+followed (the last input without one), the puck in free flight with its wall bounces. Their spins
+(Body.w) are held as measured, gated by spin_gate (model.gate_spin), and enter the impact's friction.
 
 A contact drops the plan and the warm starts at the next tick and pauses the planning for
 contact_cooldown. on_contact and reset may run in another thread than tick (the node's callbacks):
@@ -27,18 +28,20 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .shot_mpc.model import discrete_matrices, flight_after, predict, zoh_interval
+from .shot_mpc.model import discrete_matrices, flight_after, gate_spin, predict, zoh_interval
 from .shot_mpc.shot_selector import ShotSelector, label
 
 
 @dataclass
 class Body:
-    """A body's measured state at time t, table frame: position (x, y) and velocity (vx, vy)."""
+    """A body's measured state at time t, table frame: position (x, y), velocity (vx, vy) and spin w
+    (rad/s, counterclockwise; 0 if not measured)."""
     t: float
     x: float
     y: float
     vx: float
     vy: float
+    w: float = 0.0
 
 
 @dataclass
@@ -125,6 +128,7 @@ class ShotPlanner:
         self.attack_after = -np.inf  # end of the contact cooldown
         self.contact_pending = False  # a contact the next tick has not handled yet
         self.reset_pending = False  # a reset the next tick has not handled yet
+        self.drops = 0  # plans dropped so far (contact, expiry, reset): a tick may drop one and adopt another
 
     def none(self):
         """The PlanSet with no plan and no candidates."""
@@ -190,8 +194,9 @@ class ShotPlanner:
                             max(t - puck.t, 0.0))
 
         committed = self.plan is not None and remaining < P.t_commit
+        spin = (gate_spin(puck.w, P), gate_spin(robot.w, P))  # the same in both frames (Frame: rotation by pi)
         new = self.selector.update(t, xR, u_prev, predict(q, v, P), outer=outer_tick or self.plan is None,
-                                   commit_key=self.plan.key if committed else None)
+                                   commit_key=self.plan.key if committed else None, spin=spin)
         if self.contact_pending:  # a contact during the solve: the plans are stale
             return None
         if new is not None:
@@ -203,6 +208,8 @@ class ShotPlanner:
         return self.plan_set()
 
     def reset_plan(self):
+        if self.plan is not None:
+            self.drops += 1
         self.plan = None
         self.selector.reset()
 

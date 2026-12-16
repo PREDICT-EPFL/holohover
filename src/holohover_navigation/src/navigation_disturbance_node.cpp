@@ -1,6 +1,12 @@
 #include "navigation_disturbance_node.hpp"
-#include "tf2/LinearMath/Quaternion.h"
-#include "tf2/utils.h"
+// TODO: [Lyrical] tf2 removed the .h headers (.hpp since Jazzy); keep .h for the Humble Radxas
+#if __has_include(<tf2/LinearMath/Quaternion.hpp>)
+#include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2/utils.hpp>
+#else
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2/utils.h>
+#endif
 
 HolohoverNavigationDisturbanceNode::HolohoverNavigationDisturbanceNode() :
     Node("navigation_disturbance"),
@@ -151,7 +157,7 @@ void HolohoverNavigationDisturbanceNode::pose_callback(const geometry_msgs::msg:
     else
     {
         rclcpp::Time current_time = this->now();
-        rclcpp::Time pose_time = navigation_settings.pose_receive_time ? current_time : rclcpp::Time(measurement.header.stamp);
+        rclcpp::Time pose_time = measurement.header.stamp;
         // don't predict if update was too long ago otherwise we diverge
         if (pose_time >= last_update && (current_time - last_update).seconds() < navigation_settings.pose_update_time_threshold)
         {

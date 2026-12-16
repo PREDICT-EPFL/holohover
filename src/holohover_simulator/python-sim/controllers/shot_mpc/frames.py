@@ -45,6 +45,8 @@ def planner_parameters(config):
     p.update({
         "table.width": tbl["width"], "table.height": tbl["height"], "table.goal_width": tbl["goal_width"],
         "table.friction": tbl["friction"], "table.restitution": WALL_RESTITUTION,
+        "puck.friction": tbl["friction"],  # python-sim: one viscous friction for the robot and the puck
+        "table.wall_friction": 0.0, "table.wall_tangential_restitution": 0.0,
         "table.wall_inset": 0.0,  # python-sim's walls are on the table edges
         "robot.mass": rob["mass"], "robot.radius": rob["radius"], "robot.force_max": list(config["simulation"]["u_limits"]),
         "puck.mass": pck["mass"], "puck.radius": pck["radius"], "shot_mpc.restitution": RESTITUTION,

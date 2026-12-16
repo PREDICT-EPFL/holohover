@@ -6,3 +6,7 @@
     # Mouse sensor node
     mouse_device: "/dev/spideve3.0"
     n_reset_line_name: "PIN_11"
+
+    # Battery thresholds
+    battery_warn_threshold: 7.2
+    battery_critical_threshold: 7.0

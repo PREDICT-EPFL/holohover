@@ -21,6 +21,7 @@ starts from its start i. starts draws that file (config "evaluation.sampling").
 """
 
 import argparse
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -99,6 +100,9 @@ def newest_run():
 
 
 def main(argv=None):
+    # config/, simulation_data/ and the paths given on the command line are relative to python-sim/: run from
+    # there whatever the working directory (VS Code's Run button and debugger start in the workspace folder)
+    os.chdir(Path(__file__).resolve().parent)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -178,7 +182,8 @@ def main(argv=None):
         factory.close()
     if args.command == "simulate":
         if args.no_view:
-            print(f"Open it in Foxglove: python main.py view {path}")
+            # python-sim (docker/scripts/python-sim) sets PYTHON_SIM_CMD: no `python` with jax in the image
+            print(f"Open it in Foxglove: {os.environ.get('PYTHON_SIM_CMD', 'python main.py')} view {path}")
         else:
             open_in_foxglove(path)
 

@@ -52,8 +52,10 @@ Every step is recorded in one data dict (`simulation.episode.episode_data`), whi
 
 ## Run
 
-From `python-sim/`, either in the devcontainer or with `uv sync` and then `.venv/bin/python`. `uv sync` also
-installs `holohover_planner` and `holohover_control` from `src/` (editable: their edits apply at once):
+In the devcontainer, `python-sim <command>` (from any folder) is `python main.py <command>` in the image's venv
+(`/opt/python-sim-venv`, see [`docker/scripts/python-sim`](../../../docker/scripts/python-sim)). On the host, from
+`python-sim/`, `uv sync` and then `.venv/bin/python`. `uv sync` also installs `holohover_planner` and
+`holohover_control` from `src/` (editable: their edits apply at once):
 
 ```bash
 python main.py simulate                                   # shot_mpc (the config's), scenario "default", opened in Foxglove

@@ -6,12 +6,17 @@
     max_state_age: 0.05      # s: no planning from older robot or puck states
 
     table:
-      width: 2.13
-      height: 1.06
+      width: 2.225          # the real table: walls' faces 2.204 x 1.102 (measured 2026-11-24) + 2 wall_inset
+      height: 1.123
       goal_width: 0.34
-      friction: 0.3          # 1/s, viscous friction of robot and puck
-      restitution: 0.9       # wall bounce of the puck: the normal velocity is reversed and scaled by it, the
-                             # tangential one kept (the Box2D walls, simulator_node.hpp)
+      friction: 0.3          # 1/s, viscous friction of the robot (planner; the tracker has its own); the puck's: puck.friction
+      # Wall bounce of the puck: the simulator's friction_restitution law (simulator_collisions.hpp), the
+      # real table's walls: identify.py fit of puck_id_2026-10-13_18-15-39 (friction_restitution.yaml); the
+      # real bag 003_20261130_154449 measures e_n 0.889 and 0.175 |v_n| of tangential loss (this: 0.192 |v_n|).
+      # wall_friction 0 with restitution 0.9: the former model (tangential velocity kept)
+      restitution: 0.884                  # e_n: the normal velocity is reversed and scaled by it
+      wall_friction: 0.070                # mu: Coulomb friction, 0 keeps the tangential velocity
+      wall_tangential_restitution: 0.458  # e_t
       wall_inset: 0.0105     # m, the walls' faces inside the table edges: the Box2D walls are 1 mm boxes on the
                              # edges with Box2D's 1 cm polygon skin (b2_polygonRadius): 0.5 mm + 1 cm
 
@@ -21,8 +26,12 @@
       force_max: [0.4414, 0.4414, 0.0063]   # python-sim's accelerations (0.35 N / 0.116 kg)
 
     puck:
-      mass: 0.003848         # the Box2D puck: density 1 kg/m^2, pi 0.035^2
+      mass: 0.025         # the real puck weighs 23.8 g; with restitution 0.62 the impact gain kappa = 1.384 of the real
+                          # shots. Change mass and restitution together. The Box2D puck: 23.8 g, e 0.61, same kappa
       radius: 0.035
+      friction: 0.024     # 1/s, viscous friction of the puck in free flight (v' = -c v): fitted 2026-12-02 on 309
+                          # glides of 11 real bags (11-27, 11-30; drag + table tilt on the raw mocap positions):
+                          # 0.024 +- 0.003 (bootstrap), 0.011 between bags. Was 0.3 (table.friction)
 
     contact:                 # model-based contact detection (contact.py)
       dv: 0.3                # m/s, velocity error not explained by the puck model
@@ -35,15 +44,20 @@
       t_min: 0.05
       t_max: 1.0
       K: 2                   # at most K wall bounces of the shot
-      restitution: 0.8       # the Box2D puck's (max with the hovercraft's 0)
+      restitution: 0.62       # robot-puck, with puck.mass: kappa 1.384 of the real shots (Box2D puck: 0.61 at 23.8 g)
       friction: 0.0632       # Coulomb friction of the robot-puck contact (not table.friction): Box2D's
                              # sqrt(0.02 * 0.2), the puck's and the hovercraft's (Box2D's default)
+      spin_gate: 25.0        # rad/s: the measured puck and robot spins enter the impact's friction (contact
+                             # sliding speed + r_p w_p + r_R w_R); |w| above it is an OptiTrack orientation flip
+                             # of the puck EKF, taken as 0. 0: spin off (the former model)
       goal_margin: 0.01
       v_min: 0.2
       eps: 0.05
       delta: 0.01
       t_clear: 0.015
       t_react: 0.01
+      wall_clearance: 0.03   # m, soft: the robot's edge stays this far from the walls' faces, over the plan and at
+                             # t_clear after the impact. The real table's rim: the puck passes under it, the robot not
       t_ref: 0.5
       T_ref: 1.0
       weights:
@@ -53,8 +67,12 @@
         w_T: 1.0
         w_a: 1.0
         w_slack: 1000.0
+        w_wall: 100.0        # 1/m per node, L1 slack of the wall clearance; not in the validity check (a robot
+                             # already in the band still gets plans)
+        w_regime: 1000.0     # wall-regime rows (m^2/s^2 and m/s): every bounce slides forward; a plan is valid
+                             # only with their slack under fatrop.valid_tol, like the other slacks
       rates:
-        outer_hz: 5.0        # all bounce sequences
+        outer_hz: 20.0       # all bounce sequences (5.0 before 2026-12-02: attacks started only on these ticks)
         inner_hz: 20.0       # the chosen sequence; the planning timer
       t_commit: 0.15
       t_stop_replan: 0.06

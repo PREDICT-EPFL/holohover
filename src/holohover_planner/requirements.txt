@@ -1,2 +1,2 @@
-# pip packages of holohover_planner (installed by docker/Dockerfile); numpy comes from apt (< 2 for Humble)
+# pip packages of holohover_planner (installed by docker/Dockerfile); numpy comes from apt (2.x on Lyrical)
 casadi==3.8.1

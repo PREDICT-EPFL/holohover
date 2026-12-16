@@ -1,23 +1,25 @@
 {
-  "name": "holohover-python-sim",
-  "build": {
-    "dockerfile": "./Dockerfile",
-    "context": ".."
-  },
-  "workspaceMount": "source=${localWorkspaceFolder},target=/root/ros2_ws,type=bind,consistency=cached",
-  "workspaceFolder": "/root/ros2_ws/src/holohover_simulator/python-sim",
-  "runArgs": [
-    "--env=DISPLAY=${localEnv:DISPLAY}",
-    "--volume=/tmp/.X11-unix:/tmp/.X11-unix:rw"
-  ],
+  "name": "holohover-ros",
+  "dockerComposeFile": "../docker/docker-compose.yml",
+  "service": "workspace",
+  "runServices": ["workspace"],
+  "workspaceFolder": "/root/ros2_ws", // src/holohover (the source) and data/ (docker/data)
+  // Keep running devcontainer after closing VSCode
+  // "stopCompose" to close every service on the compose file
+  "shutdownAction": "none",
   "customizations": {
     "vscode": {
-      "extensions": [
-        "ms-python.python",
-        "ms-python.vscode-pylance"
-      ],
+      "extensions": ["ms-python.python"],
       "settings": {
-        "python.defaultInterpreterPath": "/opt/venv/bin/python"
+        // Python files run/debugged/tested from VS Code use the python simulator's venv (jax, casadi, ...):
+        // the system python3 has no jax ("No module named 'jax'"). Same Python 3.14 as ROS, so ROS's
+        // packages stay resolvable for the editor through extraPaths (ROS nodes still run with ros2 run/launch).
+        "python.defaultInterpreterPath": "/opt/python-sim-venv/bin/python",
+        "python.analysis.extraPaths": ["/opt/ros/lyrical/lib/python3.14/site-packages"],
+        // Testing panel: the python simulator's pytest suite
+        "python.testing.pytestEnabled": true,
+        "python.testing.cwd": "${workspaceFolder}/src/holohover/holohover_simulator/python-sim",
+        "python.testing.pytestArgs": ["tests"]
       }
     }
   }

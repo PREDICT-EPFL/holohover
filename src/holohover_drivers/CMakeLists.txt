@@ -27,11 +27,13 @@ find_package(holohover_msgs REQUIRED)
 find_package(libgpiod REQUIRED)
 
 add_executable(holohover_fc src/holohover_fc_node.cpp src/msp.cpp)
-ament_target_dependencies(holohover_fc rclcpp holohover_msgs)
+# TODO: [Lyrical] ament_target_dependencies() was removed in Lyrical, replaced by target_link_libraries()
+# with the dependencies' CMake targets (pkg::pkg, ${msg_pkg_TARGETS}); also works on the Humble Radxas
+target_link_libraries(holohover_fc rclcpp::rclcpp ${holohover_msgs_TARGETS})
 
 add_executable(holohover_mouse_sensor src/holohover_mouse_sensor_node.cpp src/pmw3389dm.cpp)
 target_include_directories(holohover_mouse_sensor PRIVATE kernel_modules)
-ament_target_dependencies(holohover_mouse_sensor rclcpp holohover_msgs)
+target_link_libraries(holohover_mouse_sensor rclcpp::rclcpp ${holohover_msgs_TARGETS})
 target_link_libraries(holohover_mouse_sensor libgpiod::libgpiod)
 
 install(TARGETS

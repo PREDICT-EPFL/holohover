@@ -25,12 +25,19 @@ if (CMAKE_VERSION VERSION_GREATER_EQUAL "3.24.0")
 endif()
 
 # Find pybind11
-include(FetchContent)
-FetchContent_Declare(
-  pybind11
-  URL https://github.com/pybind/pybind11/archive/refs/tags/v2.12.0.zip
-)
-FetchContent_MakeAvailable(pybind11)
+# TODO: [Lyrical] Python 3.14 (Ubuntu 26.04) needs pybind11 >= 3.0, the 2.12 pinned for Humble does not support it.
+# Use the system pybind11 (pybind11-dev, installed by docker/Dockerfile), download it only if missing.
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(pybind11 CONFIG QUIET)
+if(NOT pybind11_FOUND)
+  include(FetchContent)
+  FetchContent_Declare(
+    pybind11
+    URL https://github.com/pybind/pybind11/archive/refs/tags/v3.0.1.zip
+  )
+  FetchContent_MakeAvailable(pybind11)
+endif()
+message(STATUS "pybind11 ${pybind11_VERSION}, Python ${Python3_VERSION}")
 
 #set build type to RELEASE by default
 if (NOT EXISTS ${CMAKE_BINARY_DIR}/CMakeCache.txt)
