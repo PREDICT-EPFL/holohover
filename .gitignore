@@ -2,3 +2,16 @@
 .vscode/
 __pycache__
 .DS_Store
+docker/data/
+simulation_data/
+*.egg-info/
+
+# Agent setup (local only)
+CLAUDE.md
+GLOSSARY.md
+docs/agents/
+.scratch/
+.claude/
+GLOSSARY.md
+
+results/

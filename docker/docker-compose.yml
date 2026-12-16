@@ -1,0 +1,84 @@
+# Holohover stack. Use the ./holohover tool at the repository root, or e.g.
+#   docker compose -f docker/docker-compose.yml up -d
+# Settings can be overridden through environment variables or a docker/.env file.
+name: ${HOLOHOVER_NAME:-holohover} # TODO: [Lyrical] holohover-lyrical in docker/.env, so it runs next to the Humble stack
+
+x-ros: &ros
+  image: ${HOLOHOVER_IMAGE:-holohover-ws:latest}
+  network_mode: host
+  ipc: host # lets Fast DDS shared-memory transport work between containers
+  restart: unless-stopped
+  environment: &ros-env
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-123}
+    ROS_DISCOVERY_SERVER: ${DISCOVERY_SERVER_IP:-127.0.0.1}:${DISCOVERY_SERVER_PORT:-11811}
+    FASTDDS_DEFAULT_PROFILES_FILE: /tmp/fastdds_superclient.xml # FASTRTPS_* is deprecated in Fast DDS 3
+
+services:
+  discovery-server:
+    <<: *ros
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      # Values from docker/.env; compose aborts before building if one is missing.
+      # ":?" = must be set and non-empty, "?" = must be set, empty allowed (= library skipped)
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:?set ROS_DISTRO in docker/.env}
+        QUILL_VERSION: ${QUILL_VERSION?set QUILL_VERSION in docker/.env (empty = skip)}
+        CASADI_VERSION: ${CASADI_VERSION?set CASADI_VERSION in docker/.env (empty = skip)}
+        PIQP_VERSION: ${PIQP_VERSION?set PIQP_VERSION in docker/.env (empty = skip)}
+        COLCON_WORKERS: ${COLCON_WORKERS:?set COLCON_WORKERS in docker/.env}
+        MAKE_JOBS: ${MAKE_JOBS:?set MAKE_JOBS in docker/.env}
+    container_name: ${HOLOHOVER_NAME:-holohover}-discovery-server
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-123}
+    command: fastdds discovery -i 0 -p ${DISCOVERY_SERVER_PORT:-11811}
+
+  foxglove-bridge:
+    <<: *ros
+    container_name: ${HOLOHOVER_NAME:-holohover}-foxglove-bridge
+    depends_on:
+      - discovery-server
+    command: ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=${FOXGLOVE_PORT:-8765}
+
+  # OptiTrack mocap node, only started with `./holohover mocap start` (profile "mocap").
+  # Waits until Motive is streaming on the multicast group of MOCAP_CONFIG before starting the node.
+  mocap:
+    <<: *ros
+    container_name: ${HOLOHOVER_NAME:-holohover}-mocap
+    profiles: [mocap]
+    depends_on:
+      - discovery-server
+    environment:
+      <<: *ros-env
+      MOCAP_CONFIG: ${MOCAP_CONFIG:-/root/ros2_ws/src/holohover/holohover_utils/config/optitrack/mocap_simple_config.yaml}
+    volumes:
+      - ../src:/root/ros2_ws/src/holohover
+    command: >-
+      bash -c 'check-optitrack --wait --config "$$MOCAP_CONFIG"
+      && exec ros2 run mocap_optitrack mocap_node --ros-args --params-file "$$MOCAP_CONFIG"'
+
+  workspace:
+    <<: *ros
+    container_name: ${HOLOHOVER_NAME:-holohover}
+    # no depends_on: the devcontainer starts only this service; `./holohover up` starts everything
+    privileged: true
+    cap_add:
+      - SYS_NICE
+    environment:
+      <<: *ros-env
+      DISPLAY: ${DISPLAY:-}
+      QT_X11_NO_MITSHM: 1
+      HISTFILE: /root/data/.bash_history
+      ROS_LOG_DIR: /root/data/ros_log
+      COLCON_WORKERS: ${COLCON_WORKERS:-2} # used by `./holohover colcon`
+      MAKE_JOBS: ${MAKE_JOBS:-2}
+    volumes:
+      - ../src:/root/ros2_ws/src/holohover
+      - ../docs:/root/ros2_ws/docs # next to src/ and data/ in the devcontainer (/root/ros2_ws)
+      - ./data:/root/data
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /dev/input:/dev/input # gamepads connected after the container started (joy, teleop)
+    working_dir: /root/data
+    stdin_open: true
+    tty: true
+    command: sleep infinity

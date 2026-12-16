@@ -1,0 +1,11 @@
+#!/bin/bash
+# main.py of the python simulator in the image's own venv, e.g.
+#   python-sim simulate --scenario incoming
+#   python-sim evaluate --episodes 50
+# Runs from python-sim/ (config/ and simulation_data/ are relative to it, as on the host).
+# ROS's PYTHONPATH kept out, venv in /opt (never the host's .venv in the mounted source), system Python 3.14.
+DIR=/root/ros2_ws/src/holohover/holohover_simulator/python-sim
+# The venv's python directly, not `uv run`: uv would rebuild the editable holohover_planner/control at
+# every start (needs the network). After a change of pyproject.toml/uv.lock, rebuild the image.
+cd "$DIR" || exit 1
+exec env -u PYTHONPATH PYTHON_SIM_CMD=python-sim /opt/python-sim-venv/bin/python main.py "$@"

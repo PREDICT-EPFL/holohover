@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puck–wall impact: stick vs slide</title>
+<style>
+  :root { --bg:#101418; --fg:#e6e9ec; --dim:#8b949e; --stick:#e3b341; --slide:#f0605a; --ok:#56d364; --v:#58a6ff; --wall:#6e7681; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; overflow:hidden; }
+  .slide { display:none; height:100vh; padding:28px 48px 64px; flex-direction:column; gap:14px; }
+  .slide.on { display:flex; }
+  h1 { margin:0; font-size:30px; } h2 { margin:0; font-size:24px; }
+  p, li { color:#c9d1d9; margin:0; max-width:1100px; }
+  ul { margin:0; padding-left:22px; display:flex; flex-direction:column; gap:6px; }
+  .row { display:flex; gap:24px; align-items:flex-start; flex:1; min-height:0; }
+  canvas { background:#0b0f13; border:1px solid #21262d; border-radius:8px; }
+  .panel { min-width:280px; display:flex; flex-direction:column; gap:10px; font-variant-numeric:tabular-nums; }
+  .badge { display:inline-block; padding:2px 12px; border-radius:12px; font-weight:600; color:#111; }
+  .stick { background:var(--stick); } .slidec { background:var(--slide); }
+  table { border-collapse:collapse; } td { padding:2px 10px 2px 0; }
+  td:first-child { color:var(--dim); }
+  .bar { height:14px; border-radius:3px; background:#30363d; position:relative; width:260px; }
+  .bar > div { height:100%; border-radius:3px; }
+  label { display:flex; flex-direction:column; color:var(--dim); font-size:14px; }
+  input[type=range] { width:260px; }
+  button { background:#21262d; color:var(--fg); border:1px solid #30363d; border-radius:6px; padding:4px 10px; cursor:pointer; }
+  button:hover { background:#30363d; }
+  .nav { position:fixed; bottom:14px; left:0; right:0; text-align:center; color:var(--dim); font-size:14px; }
+  .k { color:var(--fg); }
+  details.adv { border:1px solid #30363d; border-radius:8px; padding:6px 12px; background:#0b0f13; width:290px; }
+  details.adv summary { cursor:pointer; color:var(--dim); font-size:14px; list-style:none; }
+  details.adv summary::before { content:'⚙  '; }
+  details.adv[open] summary { margin-bottom:2px; color:var(--fg); }
+  details.adv[open] { display:flex; flex-direction:column; gap:10px; }
+  .coef { display:flex; gap:10px; }
+  .coef label { gap:3px; font-size:13px; }
+  .coef input { width:76px; background:#161b22; color:var(--fg); border:1px solid #30363d; border-radius:6px;
+                padding:4px 6px; font:14px system-ui; font-variant-numeric:tabular-nums; }
+  .coef input::-webkit-inner-spin-button, .coef input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+  .coef input { -moz-appearance:textfield; appearance:textfield; }
+  .coef input:focus { outline:none; border-color:var(--v); }
+  #lCoef { color:var(--dim); font-size:12px; line-height:1.4; }
+  details.adv button { align-self:flex-start; font-size:13px; }
+  .eq { background:#161b22; border-left:3px solid #30363d; border-radius:4px; padding:10px 16px;
+        font:18px/1.7 'Cambria Math', 'STIX Two Math', Georgia, serif; color:var(--fg); max-width:760px; }
+  .eq .hl { color:var(--slide); font-weight:600; }
+  code { background:#161b22; padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <h1>Puck–wall impact: stick vs slide</h1>
+  <p>Walton model, fitted wall coefficients: e<sub>n</sub> = 0.884, μ = 0.070, e<sub>t</sub> = 0.458 (<code>docs/puck_collision_models.md</code>).</p>
+  <ul>
+    <li>The regime depends on the <b>contact point on the rim</b>, not on the puck centre.</li>
+    <li>Friction has a <b>budget</b>: at most μ times the normal impulse.</li>
+    <li><b>Stick</b>: the budget is enough to stop the rim slipping → the rim grips, then the cushion springs it back reversed (×e<sub>t</sub>).</li>
+    <li><b>Slide</b>: the budget runs out first → the rim skids for the whole contact.</li>
+    <li>The test is a <b>ratio</b>, slip / normal speed, so it depends on the angle (and the spin), <b>not on the speed</b>.</li>
+  </ul>
+  <p style="color:var(--dim)">← → or click to change slides. Contact phases are in slow motion.</p>
+</section>
+
+<section class="slide">
+  <h2>1 · Look at the contact point</h2>
+  <div class="row">
+    <canvas id="cDiag" width="900" height="440"></canvas>
+    <div class="panel">
+      <p><span style="color:var(--v)">v</span>: velocity of the puck centre, split into <b>normal</b> v<sub>n</sub> (into the wall) and <b>tangential</b> v<sub>t</sub>.</p>
+      <p><span style="color:#d2a8ff">ω</span>: spin. The bottom of the rim moves at v<sub>t</sub> + rω along the wall.</p>
+      <p><span style="color:var(--slide)">slip</span> = v<sub>t</sub> + rω: how fast the rim <b>slides along the wall</b>. This is |u<sub>t</sub>| in the doc.</p>
+      <p>No spin → slip = v<sub>t</sub>. Rolling along the wall (rω = −v<sub>t</sub>) → slip = 0, even if v<sub>t</sub> is large.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>2 · Stick: steep hit, small slip <span class="badge stick">STICK</span></h2>
+  <div class="row">
+    <canvas id="cStick" width="900" height="440"></canvas>
+    <div class="panel" id="pStick"></div>
+  </div>
+  <p>Friction only needs a fraction of its budget to stop the slip. The rim grips (green mark: no skid), the cushion deforms sideways and gives back e<sub>t</sub> = 46 % of the slip, reversed. Tangential impulse ∝ <b>slip</b>; v<sub>n</sub> does not enter.</p>
+</section>
+
+<section class="slide">
+  <h2>3 · Slide: glancing hit, large slip <span class="badge slidec">SLIDE</span></h2>
+  <div class="row">
+    <canvas id="cSlide" width="900" height="440"></canvas>
+    <div class="panel" id="pSlide"></div>
+  </div>
+  <p>The budget is used up before the slip stops: the rim skids for the whole contact (red streak). Tangential impulse = μ(1+e<sub>t</sub>)·P<sub>n</sub> ∝ <b>v<sub>n</sub></b>; the slip only chooses the direction.</p>
+</section>
+
+<section class="slide">
+  <h2>4 · Try it: angle, speed, spin</h2>
+  <div class="row">
+    <canvas id="cPlay" width="900" height="440"></canvas>
+    <div class="panel">
+      <label>angle from perpendicular: <span class="k" id="lAng"></span>
+        <input id="sAng" type="range" min="0" max="80" value="30"></label>
+      <label>speed |v|: <span class="k" id="lSpd"></span>
+        <input id="sSpd" type="range" min="0.4" max="2" step="0.05" value="1"></label>
+      <label>spin rω (+ = counter-clockwise): <span class="k" id="lSpin"></span>
+        <input id="sSpin" type="range" min="-2" max="2" step="0.05" value="0"></label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button data-p="10,1,0">steep</button>
+        <button data-p="55,1,0">glancing</button>
+        <button data-p="55,1,-0.82">rolling along</button>
+        <button data-p="20,1,0.9">backspin</button>
+      </div>
+      <div id="pPlay"></div>
+      <p style="color:var(--dim);font-size:14px">Change only the speed: the regime stays the same. Change the angle or spin: it switches at slip/v<sub>n</sub> = λ = 0.396 (≈ 22° with no spin).</p>
+      <details class="adv">
+        <summary>Advanced: model coefficients</summary>
+        <div class="coef">
+          <label><span>e<sub>n</sub></span><input id="iEN" type="number" step="0.001" min="0" max="1"></label>
+          <label><span>μ</span><input id="iMU" type="number" step="0.001" min="0"></label>
+          <label><span>e<sub>t</sub></span><input id="iET" type="number" step="0.001" min="-1" max="1"></label>
+        </div>
+        <div id="lCoef"></div>
+        <button id="bFit">reset to fit (2026-10-13)</button>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>5 · Tangential kick vs slip</h2>
+  <div class="row">
+    <canvas id="cPlot" width="900" height="440"></canvas>
+    <div class="panel">
+      <p>Change of v<sub>t</sub> for a non-spinning puck, as a function of v<sub>t</sub>, for two normal speeds.</p>
+      <p><span style="color:var(--stick)">Stick</span> (left of the kink): straight line through 0, the <b>same for both v<sub>n</sub></b> → set by the slip.</p>
+      <p><span style="color:var(--slide)">Slide</span> (right of the kink): flat at c·|v<sub>n</sub>|, c = 0.192 → set by the normal speed.</p>
+      <p>Doubling v<sub>n</sub> moves the kink (λ·|v<sub>n</sub>|) and the plateau up by 2×.</p>
+      <p>The white dot is the state from slide 4.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>6 · Elastic vs Walton: try it</h2>
+  <div class="row">
+    <canvas id="cCmp" width="900" height="440"></canvas>
+    <div class="panel">
+      <label>angle from perpendicular: <span class="k" id="lAng2"></span>
+        <input id="sAng2" type="range" min="0" max="80" value="30"></label>
+      <label>speed |v|: <span class="k" id="lSpd2"></span>
+        <input id="sSpd2" type="range" min="0.4" max="2" step="0.05" value="1"></label>
+      <label>spin rω (+ = counter-clockwise): <span class="k" id="lSpin2"></span>
+        <input id="sSpin2" type="range" min="-2" max="2" step="0.05" value="0"></label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button data-p="10,1,0">steep</button>
+        <button data-p="55,1,0">glancing</button>
+        <button data-p="55,1,-0.82">rolling along</button>
+        <button data-p="20,1,0.9">backspin</button>
+      </div>
+      <div id="pCmp"></div>
+      <p style="color:var(--dim);font-size:14px"><span style="color:#8b949e">Elastic</span> (old planner): v<sub>n</sub>′ = −e<sub>w</sub>v<sub>n</sub> with e<sub>w</sub> = 0.9; v<sub>t</sub> and spin untouched. Sliders are shared with slide 4.</p>
+    </div>
+  </div>
+  <p>Elastic is Walton with μ = 0: no friction, so the wall never changes v<sub>t</sub> or the spin. Walton always pulls the outgoing path towards the normal, and turns v<sub>t</sub> into spin. With spin, Walton can even push the puck <b>forward</b> (backspin) or do nothing (rolling along), and elastic can't tell the difference.</p>
+</section>
+
+<section class="slide">
+  <h2>7 · Fitted coefficients vs shot angle (2026-11-28)</h2>
+  <div class="row">
+    <canvas id="cAng" width="900" height="440"></canvas>
+    <div class="panel">
+      <div id="tAng"></div>
+      <p style="color:var(--dim);font-size:13px">Pose-based fits (raw OptiTrack, <code>results.pose.yaml</code>) of <code>docker/data/collisions-puck/*_angle*</code>. ± = ±1 formal std of the fit. Dashed line = 2026-10-13 fit. <b>load</b> sends a fit to the model coefficients (slide 4) so you can try it on slides 2–6.</p>
+    </div>
+  </div>
+  <ul>
+    <li><b>e<sub>n</sub></b> is consistent: 0.89–0.91 at every angle.</li>
+    <li><b>μ and e<sub>t</sub></b> are not: e<sub>t</sub> grows with the angle (≈0 → 0.45) while μ drops (0.09 → 0.05). At 30° only the product μ(1+e<sub>t</sub>) ≈ 0.10 is identified; the two separately are not (std in the thousands).</li>
+    <li>Fits with only glancing hits (slide regime) see μ(1+e<sub>t</sub>) but can't split it; e<sub>t</sub> needs hits in the stick regime. A single constant (μ, e<sub>t</sub>) may not describe all angles → fit them jointly, or check the model.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h1>Takeaways</h1>
+  <ul>
+    <li>Slip = v<sub>t</sub> + rω at the rim, not just v<sub>t</sub>.</li>
+    <li><b>Stick</b> when slip ≤ λ·|v<sub>n</sub>| (λ = 0.396): kick ∝ slip, slip comes back as −e<sub>t</sub>·slip.</li>
+    <li><b>Slide</b> otherwise: kick = c·|v<sub>n</sub>| (c = 0.192), Coulomb with apparent μ(1+e<sub>t</sub>) = 0.102.</li>
+    <li>Same shot, faster → same regime. Steeper or with spin that cancels v<sub>t</sub> → stick.</li>
+    <li>Both regimes trade tangential speed for spin; v<sub>t</sub> + ½rω is conserved.</li>
+    <li>For the bank-shot mirror trick, side-wall bounces must <b>slide forward</b>: shallow shots, little adverse spin.</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Appendix · Impulse at the contact (Walton)</h2>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px">
+    <div class="eq" style="font-size:30px;max-width:none;padding:20px 36px">
+      P<sub>n</sub> = −(1 + e<sub>n</sub>) M<sub>n</sub> u<sub>n</sub>
+    </div>
+    <div class="eq" style="font-size:30px;max-width:none;padding:20px 36px">
+      P<sub>t</sub> = −sgn(u<sub>t</sub>) (1 + e<sub>t</sub>) min( M<sub>t</sub> |u<sub>t</sub>| , μ P<sub>n</sub> )
+    </div>
+  </div>
+</section>
+
+<div class="nav"><span id="pg"></span></div>
+
+<script>
+const FIT = { EN: 0.884, MU: 0.070, ET: 0.458 };   // puck_id_2026-10-13_18-15-39
+let EN, MU, ET, LAM, C;
+function setCoeffs(en, mu, et) {
+  EN = en; MU = mu; ET = et;
+  LAM = 3 * MU * (1 + EN);                 // stick iff |slip| <= LAM*|vn|   (kappa = 1/2)
+  C = MU * (1 + ET) * (1 + EN);
+}
+setCoeffs(FIT.EN, FIT.MU, FIT.ET);
+const R = 34, PX = 170;                    // puck radius [px], px per (m/s)
+const SLOW = 0.12;                         // time scale during the contact phase
+
+// Impact of a puck on a horizontal wall below it. Units: velocities in m/s-like, rw = r*omega (CCW +).
+// slip s = vx + rw: rim velocity along the wall (+ = to the right).
+function impact(vx, vy, rw) {
+  const s = vx + rw, vn = Math.abs(vy);
+  const need = Math.abs(s) / 3, budget = MU * (1 + EN) * vn;   // per unit mass
+  const stick = Math.abs(s) <= LAM * vn;
+  const ds = stick ? -(1 + ET) * s : -Math.sign(s) * (1 + ET) * LAM * vn;
+  return { s, vn, need, budget, stick, ds,
+           vx2: vx + ds / 3, vy2: EN * vn, rw2: rw + 2 * ds / 3, s2: s + ds };
+}
+
+// ---------- scene animation ----------
+function makeScene(canvas, getState, panel) {
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height, wallY = H - 50, cx = W / 2;
+  let t0 = performance.now(), key = '';
+  function frame(now) {
+    const st = getState();
+    const k = JSON.stringify(st);
+    if (k !== key) { key = k; t0 = now; }
+    const { vx, vy, rw } = st, imp = impact(vx, vy, rw);
+    const spd = Math.hypot(vx, vy) * PX;
+    const T1 = Math.min(1.4, 300 / spd), TC = 1.6, T2 = 1.6, TP = 0.8;
+    let t = ((now - t0) / 1000) % (T1 + TC + T2 + TP);
+    // state at time t
+    let x, y, ang, phase, sNow, fn = 0, skid = null;
+    if (t < T1) {
+      phase = 'approach'; const d = T1 - t;
+      x = cx - vx * PX * d; y = R + Math.abs(vy) * PX * d;
+      ang = -(rw * PX / R) * d; sNow = imp.s;
+    } else if (t < T1 + TC) {
+      phase = 'contact'; const u = (t - T1) / TC;
+      fn = (1 - Math.cos(Math.PI * u)) / 2;
+      let ds;
+      if (imp.stick) {          // slip -> 0, hold (grip), spring back to -et*s
+        ds = u < 0.5 ? -imp.s * (u / 0.5) : u < 0.7 ? -imp.s : -imp.s + (imp.s2 - 0) * ((u - 0.7) / 0.3);
+      } else ds = imp.ds * fn;  // Coulomb: friction proportional to normal force
+      sNow = imp.s + ds;
+      const vxN = vx + ds / 3, rwN = rw + 2 * ds / 3;
+      x = cx + (vx + vxN) / 2 * PX * SLOW * u * TC;
+      y = R - 5 * Math.sin(Math.PI * u);
+      ang = (rw + rwN) / 2 * PX / R * SLOW * u * TC;
+      skid = { from: cx, to: x, grip: imp.stick };
+    } else {
+      phase = 'after'; const d = Math.min(t - T1 - TC, T2);
+      const xc = cx + (vx + imp.vx2) / 2 * PX * SLOW * TC;
+      x = xc + imp.vx2 * PX * d; y = R + imp.vy2 * PX * d;
+      ang = (rw + imp.rw2) / 2 * PX / R * SLOW * TC + imp.rw2 * PX / R * d;
+      sNow = imp.s2; skid = { from: cx, to: xc, grip: imp.stick };
+      fn = 1;
+    }
+    draw(x, y, ang, phase, sNow, fn, skid, st, imp);
+    if (panel) panel(imp, st);
+    requestAnimationFrame(frame);
+  }
+  function draw(x, y, ang, phase, sNow, fn, skid, st, imp) {
+    ctx.clearRect(0, 0, W, H);
+    // wall
+    ctx.fillStyle = '#21262d'; ctx.fillRect(0, wallY, W, H - wallY);
+    ctx.strokeStyle = '#6e7681'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, wallY); ctx.lineTo(W, wallY); ctx.stroke();
+    // skid mark / grip mark
+    if (skid) {
+      ctx.lineWidth = 5;
+      if (skid.grip) { ctx.fillStyle = '#56d364'; ctx.beginPath(); ctx.arc(skid.from, wallY + 4, 5, 0, 7); ctx.fill(); }
+      else { ctx.strokeStyle = '#f0605a'; ctx.beginPath(); ctx.moveTo(skid.from, wallY + 3); ctx.lineTo(skid.to, wallY + 3); ctx.stroke(); }
+    }
+    // incoming / outgoing ghost path
+    ctx.setLineDash([4, 6]); ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx - st.vx * 400, wallY - R - Math.abs(st.vy) * 400); ctx.lineTo(cx, wallY - R);
+    ctx.lineTo(cx + imp.vx2 * 400, wallY - R - imp.vy2 * 400); ctx.stroke(); ctx.setLineDash([]);
+    // puck
+    const X = x, Y = wallY - y;
+    const squash = phase === 'contact' ? 1 - 0.12 * Math.sin(Math.PI * fn) : 1;
+    ctx.save(); ctx.translate(X, Y); ctx.scale(1 + (1 - squash) * 0.6, squash);
+    ctx.fillStyle = '#2d333b'; ctx.strokeStyle = '#c9d1d9'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d2a8ff'; ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { const a = ang + i * 2 * Math.PI / 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * Math.cos(a), -R * Math.sin(a)); ctx.stroke(); }
+    ctx.fillStyle = '#d2a8ff'; ctx.beginPath(); ctx.arc(R * 0.82 * Math.cos(ang), -R * 0.82 * Math.sin(ang), 5, 0, 7); ctx.fill();
+    ctx.restore();
+    // velocity arrow
+    const cur = phase === 'after' ? [imp.vx2, imp.vy2] : phase === 'approach' ? [st.vx, -Math.abs(st.vy)] : null;
+    if (cur) arrow(X, Y, X + cur[0] * 70, Y - cur[1] * 70, '#58a6ff', 'v');
+    // slip arrow at the bottom of the rim
+    const bx = X, by = Y + R;
+    if (Math.abs(sNow) > 0.01) arrow(bx, by + 10, bx + sNow * 70, by + 10, '#f0605a', 'slip');
+    else { ctx.fillStyle = '#56d364'; ctx.font = '13px system-ui'; ctx.fillText('slip = 0', bx - 22, by + 26); }
+    // phase label + gauges
+    ctx.fillStyle = '#8b949e'; ctx.font = '14px system-ui';
+    ctx.fillText(phase === 'contact' ? 'contact (slow motion ×' + Math.round(1 / SLOW) + ')' : phase, 14, 22);
+    gauge(14, 40, 'slip at the rim', sNow, imp.s, '#f0605a');
+    budgetBars(14, 90, imp, phase === 'approach' ? 0 : fn);
+  }
+  function gauge(x, y, label, val, ref, col) {
+    const w = 220, m = Math.max(Math.abs(ref), 0.05) * 1.1;
+    ctx.fillStyle = '#8b949e'; ctx.font = '12px system-ui'; ctx.fillText(label + ': ' + val.toFixed(2), x, y);
+    ctx.fillStyle = '#30363d'; ctx.fillRect(x, y + 6, w, 10);
+    ctx.fillStyle = '#6e7681'; ctx.fillRect(x + w / 2 - 1, y + 4, 2, 14);
+    ctx.fillStyle = col; const v = Math.max(-1, Math.min(1, val / m)) * w / 2;
+    ctx.fillRect(x + w / 2 + Math.min(0, v), y + 6, Math.abs(v), 10);
+  }
+  function budgetBars(x, y, imp, fn) {
+    const w = 220, m = Math.max(imp.need, imp.budget) * 1.05 || 1;
+    ctx.font = '12px system-ui';
+    ctx.fillStyle = '#8b949e'; ctx.fillText('needed to stop the slip  M_t|slip|', x, y);
+    ctx.fillStyle = '#30363d'; ctx.fillRect(x, y + 5, w, 9);
+    ctx.fillStyle = '#58a6ff'; ctx.fillRect(x, y + 5, w * imp.need / m, 9);
+    ctx.fillStyle = '#8b949e'; ctx.fillText('friction budget  μ P_n  (fills during contact)', x, y + 30);
+    ctx.fillStyle = '#30363d'; ctx.fillRect(x, y + 35, w, 9);
+    ctx.fillStyle = imp.stick ? '#e3b341' : '#f0605a'; ctx.fillRect(x, y + 35, w * imp.budget * fn / m, 9);
+    ctx.strokeStyle = '#e6e9ec'; ctx.lineWidth = 1; ctx.strokeRect(x, y + 35, w * imp.budget / m, 9);
+  }
+  function arrow(x1, y1, x2, y2, col, lab) {
+    const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1);
+    if (L < 2) return;
+    ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - 10 * Math.cos(a - 0.4), y2 - 10 * Math.sin(a - 0.4));
+    ctx.lineTo(x2 - 10 * Math.cos(a + 0.4), y2 - 10 * Math.sin(a + 0.4)); ctx.fill();
+    ctx.font = '13px system-ui'; ctx.fillText(lab, x2 + 6, y2 - 6);
+  }
+  requestAnimationFrame(frame);
+}
+
+function table(imp, st) {
+  const f = v => (v >= 0 ? '+' : '') + v.toFixed(3);
+  return `<span class="badge ${imp.stick ? 'stick' : 'slidec'}">${imp.stick ? 'STICK' : 'SLIDE'}</span>
+  <table>
+   <tr><td>slip / v<sub>n</sub></td><td>${(Math.abs(imp.s) / imp.vn).toFixed(3)} ${imp.stick ? '≤' : '>'} λ = ${LAM.toFixed(3)}</td></tr>
+   <tr><td>needed / budget</td><td>${(imp.need / imp.budget).toFixed(2)}</td></tr>
+   <tr><td></td><td><b>before → after</b></td></tr>
+   <tr><td>v<sub>t</sub></td><td>${f(st.vx)} → ${f(imp.vx2)}</td></tr>
+   <tr><td>v<sub>n</sub></td><td>${f(-Math.abs(st.vy))} → ${f(imp.vy2)}</td></tr>
+   <tr><td>rω</td><td>${f(st.rw)} → ${f(imp.rw2)}</td></tr>
+   <tr><td>slip</td><td>${f(imp.s)} → ${f(imp.s2)}</td></tr>
+   <tr><td>Δv<sub>t</sub></td><td>${f(imp.ds / 3)} ${imp.stick ? '= −(1+e<sub>t</sub>)·slip/3' : '= −c·|v<sub>n</sub>|'}</td></tr>
+   <tr><td>v<sub>t</sub> + ½rω</td><td>${f(st.vx + st.rw / 2)} → ${f(imp.vx2 + imp.rw2 / 2)}</td></tr>
+  </table>`;
+}
+function panelFn(el) { let last = ''; return (imp, st) => { const h = table(imp, st); if (h !== last) { el.innerHTML = h; last = h; } }; }
+const fromAngle = (deg, spd, rw) => ({ vx: spd * Math.sin(deg * Math.PI / 180), vy: spd * Math.cos(deg * Math.PI / 180), rw });
+
+// ---------- slide 1: static diagram ----------
+(function () {
+  const c = document.getElementById('cDiag'), ctx = c.getContext('2d'), W = c.width, H = c.height, wallY = H - 70;
+  const X = 420, Y = wallY - 2 * R - 40, Rb = 2 * R;
+  ctx.fillStyle = '#21262d'; ctx.fillRect(0, wallY, W, H - wallY);
+  ctx.strokeStyle = '#6e7681'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, wallY); ctx.lineTo(W, wallY); ctx.stroke();
+  ctx.fillStyle = '#8b949e'; ctx.font = '14px system-ui'; ctx.fillText('wall', 14, wallY + 22);
+  ctx.fillStyle = '#2d333b'; ctx.strokeStyle = '#c9d1d9'; ctx.beginPath(); ctx.arc(X, Y, Rb, 0, 7); ctx.fill(); ctx.stroke();
+  const arr = (x1, y1, x2, y2, col, lab, dash) => {
+    const a = Math.atan2(y2 - y1, x2 - x1); ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = 3; ctx.setLineDash(dash ? [6, 5] : []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - 12 * Math.cos(a - 0.4), y2 - 12 * Math.sin(a - 0.4)); ctx.lineTo(x2 - 12 * Math.cos(a + 0.4), y2 - 12 * Math.sin(a + 0.4)); ctx.fill();
+    ctx.font = '15px system-ui'; ctx.fillText(lab, x2 + 8, y2 + 4);
+  };
+  arr(X, Y, X + 150, Y + 110, '#58a6ff', 'v');
+  arr(X, Y, X + 150, Y, '#58a6ff', 'v_t', true);
+  arr(X, Y, X, Y + 110, '#58a6ff', 'v_n', true);
+  // spin arc
+  ctx.strokeStyle = '#d2a8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X, Y, Rb * 0.55, -2.6, -0.6); ctx.stroke();
+  {  // arrowhead at the clockwise end of the arc (omega < 0)
+    const a = -0.6, rho = Rb * 0.55, px = X + rho * Math.cos(a), py = Y + rho * Math.sin(a);
+    const d = Math.atan2(Math.cos(a), -Math.sin(a));   // clockwise tangent on screen
+    ctx.fillStyle = '#d2a8ff'; ctx.beginPath(); ctx.moveTo(px + 6 * Math.cos(d), py + 6 * Math.sin(d));
+    ctx.lineTo(px - 10 * Math.cos(d - 0.5), py - 10 * Math.sin(d - 0.5));
+    ctx.lineTo(px - 10 * Math.cos(d + 0.5), py - 10 * Math.sin(d + 0.5)); ctx.fill();
+  }
+  ctx.fillStyle = '#d2a8ff'; ctx.font = '15px system-ui'; ctx.fillText('ω', X - 6, Y - Rb * 0.65);
+  // contact point
+  ctx.fillStyle = '#e6e9ec'; ctx.beginPath(); ctx.arc(X, Y + Rb, 5, 0, 7); ctx.fill();
+  ctx.fillText('contact point', X - 140, Y + Rb + 4);
+  arr(X, Y + Rb + 18, X + 150 - 60, Y + Rb + 18, '#f0605a', 'slip = v_t + rω');
+  ctx.fillStyle = '#8b949e'; ctx.font = '13px system-ui';
+  ctx.fillText('(here ω < 0, clockwise: the bottom of the rim moves backwards, so slip < v_t)', X - 260, wallY + 50);
+})();
+
+// ---------- scenes ----------
+makeScene(document.getElementById('cStick'), () => fromAngle(12, 1, 0), panelFn(document.getElementById('pStick')));
+makeScene(document.getElementById('cSlide'), () => fromAngle(55, 1, 0), panelFn(document.getElementById('pSlide')));
+
+const sAng = document.getElementById('sAng'), sSpd = document.getElementById('sSpd'), sSpin = document.getElementById('sSpin');
+const play = () => fromAngle(+sAng.value, +sSpd.value, +sSpin.value);
+// slide 6 has a second set of sliders (suffix 2) that mirror slide 4's
+const pairs = [['Ang', v => v + '°'], ['Spd', v => (+v).toFixed(2)], ['Spin', v => (+v).toFixed(2)]];
+function labels() {
+  for (const [n, fmt] of pairs) {
+    const v = document.getElementById('s' + n).value;
+    document.getElementById('s' + n + '2').value = v;
+    document.getElementById('l' + n).textContent = document.getElementById('l' + n + '2').textContent = fmt(v);
+  }
+  drawPlot();
+}
+[sAng, sSpd, sSpin].forEach(s => s.addEventListener('input', labels));
+for (const [n] of pairs) document.getElementById('s' + n + '2').addEventListener('input', e => { document.getElementById('s' + n).value = e.target.value; labels(); });
+document.querySelectorAll('button[data-p]').forEach(b => b.addEventListener('click', () => {
+  const [a, sp, w] = b.dataset.p.split(','); sAng.value = a; sSpd.value = sp; sSpin.value = w; labels();
+}));
+makeScene(document.getElementById('cPlay'), play, panelFn(document.getElementById('pPlay')));
+
+// ---------- slide 6: elastic vs Walton ----------
+const EW = 0.9;   // table.restitution of the old planner
+(function () {
+  const c = document.getElementById('cCmp'), ctx = c.getContext('2d'), W = c.width, H = c.height, wallY = H - 50, cx = W / 2;
+  const pCmp = document.getElementById('pCmp');
+  let t0 = performance.now(), key = '', lastHtml = '';
+  const puck = (x, y, ang, col, lab) => {
+    const X = x, Y = wallY - y;
+    ctx.fillStyle = '#2d333b'; ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(X, Y, R, 0, 7); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 3; i++) { const a = ang + i * 2 * Math.PI / 3; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + R * Math.cos(a), Y - R * Math.sin(a)); ctx.stroke(); }
+    if (lab) { ctx.fillStyle = col; ctx.font = '13px system-ui'; ctx.fillText(lab, X + R + 6, Y - R); }
+  };
+  const deg = (vx, vy) => (Math.atan2(vx, Math.abs(vy)) * 180 / Math.PI).toFixed(1) + '°';
+  function frame(now) {
+    const st = play(), k = JSON.stringify(st);
+    if (k !== key) { key = k; t0 = now; }
+    const imp = impact(st.vx, st.vy, st.rw);
+    const el = { vx: st.vx, vy: EW * Math.abs(st.vy), rw: st.rw };
+    const wa = { vx: imp.vx2, vy: imp.vy2, rw: imp.rw2 };
+    const wCol = imp.stick ? '#e3b341' : '#f0605a';
+    const spd = Math.hypot(st.vx, st.vy) * PX, T1 = Math.min(1.4, 300 / spd), T2 = 1.8, TP = 0.8;
+    const t = ((now - t0) / 1000) % (T1 + T2 + TP);
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#21262d'; ctx.fillRect(0, wallY, W, H - wallY);
+    ctx.strokeStyle = '#6e7681'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, wallY); ctx.lineTo(W, wallY); ctx.stroke();
+    // normal line + full paths
+    ctx.setLineDash([3, 5]); ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, wallY); ctx.lineTo(cx, 20); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#6e7681';
+    ctx.beginPath(); ctx.moveTo(cx - st.vx * 400, wallY - R - Math.abs(st.vy) * 400); ctx.lineTo(cx, wallY - R); ctx.stroke();
+    for (const [o, col] of [[el, '#8b949e'], [wa, wCol]]) {
+      ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(cx, wallY - R); ctx.lineTo(cx + o.vx * 400, wallY - R - o.vy * 400); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    if (t < T1) {
+      const d = T1 - t;
+      puck(cx - st.vx * PX * d, R + Math.abs(st.vy) * PX * d, -(st.rw * PX / R) * d, '#c9d1d9');
+    } else {
+      const d = Math.min(t - T1, T2);
+      puck(cx + el.vx * PX * d, R + el.vy * PX * d, el.rw * PX / R * d, '#8b949e', 'elastic');
+      puck(cx + wa.vx * PX * d, R + wa.vy * PX * d, wa.rw * PX / R * d, wCol, 'Walton');
+    }
+    ctx.fillStyle = '#8b949e'; ctx.font = '14px system-ui';
+    ctx.fillText('dashed: full paths; vertical line: wall normal', 14, 22);
+
+    const f = v => (v >= 0 ? '+' : '') + v.toFixed(3);
+    const html = `<span class="badge ${imp.stick ? 'stick' : 'slidec'}">Walton: ${imp.stick ? 'STICK' : 'SLIDE'}</span>
+    <table>
+     <tr><td></td><td>in</td><td style="color:#8b949e">elastic</td><td style="color:${wCol}">Walton</td></tr>
+     <tr><td>angle</td><td>${deg(st.vx, st.vy)}</td><td>${deg(el.vx, el.vy)}</td><td>${deg(wa.vx, wa.vy)}</td></tr>
+     <tr><td>v<sub>t</sub></td><td>${f(st.vx)}</td><td>${f(el.vx)}</td><td>${f(wa.vx)}</td></tr>
+     <tr><td>v<sub>n</sub></td><td>${f(-Math.abs(st.vy))}</td><td>${f(el.vy)}</td><td>${f(wa.vy)}</td></tr>
+     <tr><td>rω</td><td>${f(st.rw)}</td><td>${f(el.rw)}</td><td>${f(wa.rw)}</td></tr>
+     <tr><td>|v|</td><td>${Math.hypot(st.vx, st.vy).toFixed(3)}</td><td>${Math.hypot(el.vx, el.vy).toFixed(3)}</td><td>${Math.hypot(wa.vx, wa.vy).toFixed(3)}</td></tr>
+    </table>`;
+    if (html !== lastHtml) { pCmp.innerHTML = html; lastHtml = html; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+// ---------- slide 5: plot ----------
+function drawPlot() {
+  const c = document.getElementById('cPlot'), ctx = c.getContext('2d'), W = c.width, H = c.height;
+  const L = 70, B = H - 50, Rr = W - 30, T = 30, xmax = 2.5, ymax = 0.5;
+  const X = v => L + (Rr - L) * v / xmax, Y = v => B - (B - T) * v / ymax;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1; ctx.fillStyle = '#8b949e'; ctx.font = '12px system-ui';
+  for (let v = 0; v <= xmax + 1e-9; v += 0.5) { ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), B); ctx.stroke(); ctx.fillText(v.toFixed(1), X(v) - 8, B + 18); }
+  for (let v = 0; v <= ymax + 1e-9; v += 0.1) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(Rr, Y(v)); ctx.stroke(); ctx.fillText(v.toFixed(1), L - 30, Y(v) + 4); }
+  ctx.fillStyle = '#c9d1d9'; ctx.font = '14px system-ui';
+  ctx.fillText('slip = v_t (no spin)', Rr - 130, B + 40);
+  ctx.save(); ctx.translate(20, T + 160); ctx.rotate(-Math.PI / 2); ctx.fillText('|Δv_t|', 0, 0); ctx.restore();
+  for (const [vn, dash] of [[1, []], [2, [8, 6]]]) {
+    ctx.setLineDash(dash); ctx.lineWidth = 3;
+    const k = LAM * vn;
+    ctx.strokeStyle = '#e3b341'; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(k), Y((1 + ET) * k / 3)); ctx.stroke();
+    ctx.strokeStyle = '#f0605a'; ctx.beginPath(); ctx.moveTo(X(k), Y(C * vn)); ctx.lineTo(X(xmax), Y(C * vn)); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle = '#c9d1d9';
+    ctx.fillText('|v_n| = ' + vn, X(xmax) - 70, Y(C * vn) - 8);
+    ctx.fillStyle = '#8b949e'; ctx.fillText('kink at λ|v_n| = ' + k.toFixed(2), X(k) + 6, Y(C * vn) + 18);
+  }
+  const st = play(), imp = impact(st.vx, st.vy, st.rw);
+  if (Math.abs(imp.s) <= xmax && Math.abs(imp.ds / 3) <= ymax) {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(Math.abs(imp.s)), Y(Math.abs(imp.ds / 3)), 6, 0, 7); ctx.fill();
+    ctx.fillText('slide 4 (|v_n| = ' + imp.vn.toFixed(2) + ')', X(Math.abs(imp.s)) + 10, Y(Math.abs(imp.ds / 3)) - 10);
+  }
+}
+
+// ---------- coefficient entry boxes (slide 4, used by every slide) ----------
+const iEN = document.getElementById('iEN'), iMU = document.getElementById('iMU'), iET = document.getElementById('iET');
+function coeffs() {
+  const en = parseFloat(iEN.value), mu = parseFloat(iMU.value), et = parseFloat(iET.value);
+  if ([en, mu, et].some(Number.isNaN)) return;   // keep the last valid set while typing
+  setCoeffs(en, mu, et);
+  document.getElementById('lCoef').innerHTML =
+    `stick threshold λ = ${LAM.toFixed(3)} (≈ ${(Math.atan(LAM) * 180 / Math.PI).toFixed(1)}° with no spin)<br>` +
+    `slide kick c = ${C.toFixed(3)}<br>apparent friction μ(1+e<sub>t</sub>) = ${(MU * (1 + ET)).toFixed(3)}`;
+  drawPlot();
+}
+function resetFit() { iEN.value = FIT.EN; iMU.value = FIT.MU; iET.value = FIT.ET; coeffs(); }
+[iEN, iMU, iET].forEach(i => i.addEventListener('input', coeffs));
+document.getElementById('bFit').addEventListener('click', resetFit);
+resetFit();
+
+// ---------- slide 7: fits per shot angle ----------
+// docker/data/collisions-puck/*_angle*/results.pose.yaml  [value, formal std]
+const SHOW_FIT_DETAILS = false;   // true: connecting lines, ±1 std bars, "not identified" markers
+const ANGLE_FITS = [
+  { angle: 30, segs: 26, en: [0.8942, 0.0095], mu: [0.0894, 4017.6], et: [0.1326, 50904], rmsPos: 5.357, rmsYaw: 38.316 },
+  { angle: 45, segs: 90, en: [0.9088, 0.0025], mu: [0.0859, 0.0158], et: [0.0005, 0.1836], rmsPos: 2.563, rmsYaw: 6.446 },
+  { angle: 60, segs: 39, en: [0.9073, 0.0010], mu: [0.0673, 0.0004], et: [0.0752, 0.0048], rmsPos: 1.901, rmsYaw: 3.188 },
+  { angle: 75, segs: 56, en: [0.8997, 0.0011], mu: [0.0673, 0.0003], et: [0.3414, 0.0028], rmsPos: 2.286, rmsYaw: 7.151 },
+  { angle: 90, segs: 56, en: [0.8931, 0.0007], mu: [0.0526, 0.0003], et: [0.4548, 0.0020], rmsPos: 1.441, rmsYaw: 3.817 },
+];
+(function () {
+  const c = document.getElementById('cAng'), ctx = c.getContext('2d');
+  const panels = [
+    { key: 'en', lab: 'e_n', lo: 0.85, hi: 0.95, ref: FIT.EN, col: '#58a6ff' },
+    { key: 'mu', lab: 'μ', lo: 0, hi: 0.12, ref: FIT.MU, col: '#f0605a' },
+    { key: 'et', lab: 'e_t', lo: 0, hi: 0.6, ref: FIT.ET, col: '#e3b341' },
+    { key: 'mt', lab: 'μ(1+e_t)  (slide friction)', lo: 0, hi: 0.12, ref: FIT.MU * (1 + FIT.ET), col: '#d2a8ff' },
+  ];
+  const val = (f, k) => k === 'mt' ? [f.mu[0] * (1 + f.et[0]), null] : f[k];
+  const PW = 410, PH = 165;
+  panels.forEach((p, i) => {
+    const ox = 50 + (i % 2) * (PW + 40), oy = 25 + Math.floor(i / 2) * (PH + 45);
+    const X = a => ox + (a - 20) / 80 * PW, Y = v => oy + PH - (v - p.lo) / (p.hi - p.lo) * PH;
+    ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1; ctx.strokeRect(ox, oy, PW, PH);
+    ctx.fillStyle = '#8b949e'; ctx.font = '11px system-ui';
+    for (let k = 0; k <= 4; k++) { const v = p.lo + k * (p.hi - p.lo) / 4; ctx.fillText(v.toFixed(p.hi < 0.2 ? 3 : 2), ox - 38, Y(v) + 4); }
+    for (const f of ANGLE_FITS) ctx.fillText(f.angle + '°', X(f.angle) - 8, oy + PH + 14);
+    ctx.fillStyle = '#e6e9ec'; ctx.font = '13px system-ui'; ctx.fillText(p.lab, ox + 8, oy + 16);
+    // reference (2026-10-13 fit)
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = '#6e7681'; ctx.beginPath(); ctx.moveTo(ox, Y(p.ref)); ctx.lineTo(ox + PW, Y(p.ref)); ctx.stroke(); ctx.setLineDash([]);
+    // line through the points
+    if (SHOW_FIT_DETAILS) {
+      ctx.strokeStyle = p.col; ctx.globalAlpha = 0.4; ctx.beginPath();
+      ANGLE_FITS.forEach((f, j) => { const v = val(f, p.key)[0]; j ? ctx.lineTo(X(f.angle), Y(v)) : ctx.moveTo(X(f.angle), Y(v)); }); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    for (const f of ANGLE_FITS) {
+      const [v, sd] = val(f, p.key), bad = SHOW_FIT_DETAILS && sd !== null && sd > 1, x = X(f.angle);
+      if (SHOW_FIT_DETAILS && sd !== null && !bad) {   // error bar, clipped to the panel
+        ctx.strokeStyle = p.col; ctx.beginPath();
+        ctx.moveTo(x, Math.max(oy, Y(v + sd))); ctx.lineTo(x, Math.min(oy + PH, Y(v - sd))); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(x, Y(v), 5, 0, 7);
+      if (bad) { ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1; ctx.fillStyle = '#8b949e'; ctx.font = '10px system-ui'; ctx.fillText('not identified (std ≈ ' + sd.toPrecision(1) + ')', x + 8, Y(v) - 6); }
+      else { ctx.fillStyle = p.col; ctx.fill(); }
+    }
+  });
+  const pm = ([v, s]) => v.toFixed(3) + (s > 1 ? ' <span style="color:var(--slide)">±∞</span>' : ' <span style="color:var(--dim)">±' + s.toFixed(3) + '</span>');
+  document.getElementById('tAng').innerHTML = `<table style="font-size:13px">
+    <tr><td>angle</td><td>segs</td><td>e<sub>n</sub></td><td>μ</td><td>e<sub>t</sub></td><td>rms mm</td><td></td></tr>` +
+    ANGLE_FITS.map((f, i) => `<tr><td style="color:var(--fg)">${f.angle}°</td><td>${f.segs}</td><td>${pm(f.en)}</td><td>${pm(f.mu)}</td><td>${pm(f.et)}</td><td>${f.rmsPos.toFixed(1)}</td>
+      <td><button data-fit="${i}">load</button></td></tr>`).join('') + `</table>`;
+  document.querySelectorAll('button[data-fit]').forEach(b => b.addEventListener('click', () => {
+    const f = ANGLE_FITS[+b.dataset.fit]; iEN.value = f.en[0]; iMU.value = f.mu[0]; iET.value = f.et[0]; coeffs();
+    b.textContent = 'loaded ✓'; setTimeout(() => b.textContent = 'load', 1200);
+  }));
+})();
+
+// ---------- navigation ----------
+const slides = [...document.querySelectorAll('.slide')]; let cur = 0;
+function show(i) { cur = Math.max(0, Math.min(slides.length - 1, i)); slides.forEach((s, j) => s.classList.toggle('on', j === cur)); document.getElementById('pg').textContent = (cur + 1) + ' / ' + slides.length; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(cur + 1); if (['ArrowLeft', 'PageUp'].includes(e.key)) show(cur - 1); });
+addEventListener('click', e => { if (e.target.closest('input,button,label,details')) return; show(cur + (e.clientX > innerWidth / 2 ? 1 : -1)); });
+labels(); show(0);
+</script>
+</body>
+</html>
