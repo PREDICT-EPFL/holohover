@@ -1,26 +1,26 @@
 """Window comparing the measured data with the model (Dear ImGui / ImPlot), three tabs.
 
-  segments  one segment at a time: measured (dots) and the model simulated from the fitted
-            initial state (red) for x, y, vx, vy, yaw, yaw rate, the position and yaw errors,
-            and the path on the table. Optional: predictions (blue) started every `every`
-            seconds from the measured state, i.e. what an online predictor (the MPC) would get.
-  timeline  ground truth vs model over the whole recording: the fitted model (red, every segment
-            from its fitted initial state) and the predictions over `horizon` from the measured
-            state (blue), their errors, segments, hits and wall impacts. The slider moves the view.
-  summary   impact law against every impact, glide accelerations, spin decay, prediction error
-            against the horizon and fit error per segment.
+segments  one segment at a time: measured (dots) and the model simulated from the fitted
+          initial state (red) for x, y, vx, vy, yaw, yaw rate, the position and yaw errors,
+          and the path on the table. Optional: predictions (blue) started every `every`
+          seconds from the measured state, i.e. what an online predictor (the MPC) would get.
+timeline  ground truth vs model over the whole recording: the fitted model (red, every segment
+          from its fitted initial state) and the predictions over `horizon` from the measured
+          state (blue), their errors, segments, hits and wall impacts. The slider moves the view.
+summary   impact law against every impact, glide accelerations, spin decay, prediction error
+          against the horizon and fit error per segment.
 
-    mouse wheel / right drag   zoom (time plots stay aligned), left drag: pan, double click: fit
-    click a legend entry       hide / show that series
-    n / b                      next / previous segment
-    h                          predictions from the measured state on / off
+  mouse wheel / right drag   zoom (time plots stay aligned), left drag: pan, double click: fit
+  click a legend entry       hide / show that series
+  n / b                      next / previous segment
+  h                          predictions from the measured state on / off
 """
+
 import numpy as np
 from imgui_bundle import imgui, implot
 
-import gui
-import model
-import plot
+from puck_id import model
+from puck_id.ui import gui, plot
 
 Y_FIT = implot.AxisFlags_.auto_fit | implot.AxisFlags_.range_fit  # y follows the visible time range
 TIMELINE_WINDOW = 10.0  # [s] width of the timeline view when it opens
@@ -47,9 +47,11 @@ class Viewer:
         self.yaw_ok = float(r.yaw_ok.mean())
         self.warning = ""
         if self.yaw_ok < 0.8:
-            self.warning = (f"the yaw is valid in only {100 * self.yaw_ok:.0f}% of the samples (mocap orientation "
-                            "lost or flipping, EKF yaw rate exploding): predictions need a valid yaw at their start, "
-                            "so most are missing. Check the mocap rigid body / EKF of this recording.")
+            self.warning = (
+                f"the yaw is valid in only {100 * self.yaw_ok:.0f}% of the samples (mocap orientation "
+                "lost or flipping, EKF yaw rate exploding): predictions need a valid yaw at their start, "
+                "so most are missing. Check the mocap rigid body / EKF of this recording."
+            )
             print("warning:", self.warning)
 
     # ------------------------------------------------------------------ data (cached)
@@ -75,7 +77,8 @@ class Viewer:
             self._fans[self.i] = {
                 "t": {c: gui.nan_joined([(tp, sp[:, c]) for _, tp, sp in preds]) for c in (0, 1, 3, 4, 5)},
                 "xy": gui.nan_joined([(sp[:, 0], sp[:, 1]) for _, _, sp in preds]),
-                "start": np.array([sp[0, 0:2] for _, _, sp in preds]).reshape(-1, 2)}
+                "start": np.array([sp[0, 0:2] for _, _, sp in preds]).reshape(-1, 2),
+            }
         return self._fans[self.i]
 
     def timeline_data(self):
@@ -108,7 +111,8 @@ class Viewer:
                 "err": (np.array(err_t), np.array(err)),
                 "bands": [(g["t0"], g["t1"], gui.LABEL_COLORS.get(g["label"], gui.MEAS), 0.15) for g in R.segments],
                 "hit": [e["t"] for e in R.events if e["kind"] == "hit"],
-                "wall": [e["t"] for e in R.events if e["kind"] == "wall"]}
+                "wall": [e["t"] for e in R.events if e["kind"] == "wall"],
+            }
         return self._timeline
 
     def summary_data(self):
@@ -116,8 +120,7 @@ class Viewer:
             R = self.R
             print("computing the summary ...")
             hs, rms, p90 = plot.prediction_error(R, self.horizon)
-            self._summary = {"impacts": plot.impact_stats(R), "glides": plot.glide_stats(R),
-                             "horizon": (hs, rms, p90)}
+            self._summary = {"impacts": plot.impact_stats(R), "glides": plot.glide_stats(R), "horizon": (hs, rms, p90)}
         return self._summary
 
     # ------------------------------------------------------------------ window
@@ -134,8 +137,11 @@ class Viewer:
             if self.warning:
                 imgui.text_colored(gui.vec4(gui.WALL), "warning: " + self.warning)
             if imgui.begin_tab_bar("views"):
-                for name, draw in (("segments", self.segments_tab), ("timeline", self.timeline_tab),
-                                   ("summary", self.summary_tab)):
+                for name, draw in (
+                    ("segments", self.segments_tab),
+                    ("timeline", self.timeline_tab),
+                    ("summary", self.summary_tab),
+                ):
                     if imgui.begin_tab_item(name)[0]:
                         draw()
                         imgui.end_tab_item()
@@ -160,8 +166,10 @@ class Viewer:
         R = self.R
         g = R.segments[self.i]
         c = self.curves()
-        imgui.text_colored(gui.vec4(gui.LABEL_COLORS.get(g["label"], gui.MEAS)),
-                           f"segment {g['id']} ({self.i + 1}/{len(R.segments)}): {g['label']}")
+        imgui.text_colored(
+            gui.vec4(gui.LABEL_COLORS.get(g["label"], gui.MEAS)),
+            f"segment {g['id']} ({self.i + 1}/{len(R.segments)}): {g['label']}",
+        )
         imgui.text(f"{g['t0']:.2f} - {g['t1']:.2f} s ({g['t1'] - g['t0']:.2f} s)")
         imgui.text(f"rms position {g['rms_position_mm']:.2f} mm, yaw {g['rms_yaw_deg']:.2f} deg")
         imgui.text(f"model impacts: {len(c['impacts'])}")
@@ -209,8 +217,10 @@ class Viewer:
         rows = [
             (("x", "x [m]", r.p[ctx, 0], ctx, 0), ("y", "y [m]", r.p[ctx, 1], ctx, 1)),
             (("vx", f"vx [m/s] {vlab}", r.v[ctx, 0], ctx, 3), ("vy", f"vy [m/s] {vlab}", r.v[ctx, 1], ctx, 4)),
-            (("yaw", "yaw [rad] (unwrapped)", r.yaw_u[yaw_ok], yaw_ok, 2),
-             ("w", f"yaw rate [rad/s] {vlab}", r.w[yaw_ok], yaw_ok, 5)),
+            (
+                ("yaw", "yaw [rad] (unwrapped)", r.yaw_u[yaw_ok], yaw_ok, 2),
+                ("w", f"yaw rate [rad/s] {vlab}", r.w[yaw_ok], yaw_ok, 5),
+            ),
         ]
         h = gui.plot_heights(4)
         w = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
@@ -277,9 +287,11 @@ class Viewer:
         r, ax = self.R.rec, self.tl_axis
         imgui.text("Ground truth vs model")
         imgui.same_line()
-        imgui.text_disabled(f"  red: fitted model, each segment simulated from its fitted initial state;  blue: "
-                            f"predictions over {self.horizon:.2f} s started every {self.every:.2f} s from the measured "
-                            "state;  click a legend entry to hide it")
+        imgui.text_disabled(
+            f"  red: fitted model, each segment simulated from its fitted initial state;  blue: "
+            f"predictions over {self.horizon:.2f} s started every {self.every:.2f} s from the measured "
+            "state;  click a legend entry to hide it"
+        )
         slider_h = imgui.get_frame_height_with_spacing()
         h = gui.plot_heights(3, slider_h)
         for name, ylabel, col in (("x", "x [m]", 0), ("y", "y [m]", 1), ("err", "position error [mm]", None)):
@@ -335,20 +347,29 @@ class Viewer:
             gui.hline(f"model e_n = {p['e_n']:.3f}", p["e_n"], gui.MODEL, 1.5)
             implot.end_plot()
         imgui.same_line()
-        if begin("tangential: stick (left, -e_t) to slide (right)", "|u_t| / |v_n| before (u_t = v_t - r w)",
-                 "u_t' / u_t"):
+        if begin(
+            "tangential: stick (left, -e_t) to slide (right)", "|u_t| / |v_n| before (u_t = v_t - r w)", "u_t' / u_t"
+        ):
             psi = np.array([i["psi"] for i in imp])
             ratio = np.array([i["ratio"] for i in imp])
             ok = np.isfinite(ratio)
             gui.dots("measured", psi[ok], ratio[ok], gui.MEAS, 3.0)
             xs = np.linspace(1e-3, max(1.0, float(np.nanmax(psi)) * 1.1 if psi.size else 1.0), 300)
-            gui.line(f"model mu = {p['mu']:.3f}, e_t = {p['e_t']:.3f}", xs,
-                     model.tangential_ratio(xs, p["e_n"], p["mu"], p["e_t"], R.kappa), gui.MODEL, 1.5)
+            gui.line(
+                f"model mu = {p['mu']:.3f}, e_t = {p['e_t']:.3f}",
+                xs,
+                model.tangential_ratio(xs, p["e_n"], p["mu"], p["e_t"], R.kappa),
+                gui.MODEL,
+                1.5,
+            )
             gui.hline("-e_t", -p["e_t"], gui.FLIGHT)
             implot.end_plot()
         imgui.same_line()
-        if begin(f"glide acceleration: c_v = {p['c_v']:.4f} 1/s, g = ({1e3 * p['g_x']:.1f}, {1e3 * p['g_y']:.1f}) mm/s^2",
-                 "model  g - c_v v  [mm/s^2]", "measured (quadratic fit per glide) [mm/s^2]"):
+        if begin(
+            f"glide acceleration: c_v = {p['c_v']:.4f} 1/s, g = ({1e3 * p['g_x']:.1f}, {1e3 * p['g_y']:.1f}) mm/s^2",
+            "model  g - c_v v  [mm/s^2]",
+            "measured (quadratic fit per glide) [mm/s^2]",
+        ):
             if gl:
                 g = np.array([p["g_x"], p["g_y"]])
                 meas = 1e3 * np.array([row["a"] for row in gl])
@@ -366,12 +387,18 @@ class Viewer:
                 gui.dots("measured (per glide)", w[ok], dw[ok], gui.MEAS, 3.0)
                 if ok.any():
                     ws = np.linspace(w[ok].min() - 1, w[ok].max() + 1, 200)
-                    gui.line(f"model c_w = {p['c_w']:.3f}, c_wc = {p['c_wc']:.3f}", ws,
-                             -p["c_w"] * ws - p["c_wc"] * np.sign(ws), gui.MODEL, 1.5)
+                    gui.line(
+                        f"model c_w = {p['c_w']:.3f}, c_wc = {p['c_wc']:.3f}",
+                        ws,
+                        -p["c_w"] * ws - p["c_wc"] * np.sign(ws),
+                        gui.MODEL,
+                        1.5,
+                    )
             implot.end_plot()
         imgui.same_line()
-        if begin("prediction from the measured state, inside the segments", "prediction horizon [s]",
-                 "position error [mm]"):
+        if begin(
+            "prediction from the measured state, inside the segments", "prediction horizon [s]", "position error [mm]"
+        ):
             hs, rms, p90 = d["horizon"]
             gui.line("rms", hs, rms, gui.PRED, 2.0)
             gui.line("90th percentile", hs, p90, gui.WALL, 1.0)
@@ -383,7 +410,9 @@ class Viewer:
             for label, color in gui.LABEL_COLORS.items():
                 m = np.array([g["label"] == label for g in R.segments], bool)
                 if m.any():
-                    implot.plot_bars(label, gui._arr(x[m]), gui._arr(rms[m]), 0.8, implot.Spec(fill_color=gui.vec4(color)))
+                    implot.plot_bars(
+                        label, gui._arr(x[m]), gui._arr(rms[m]), 0.8, implot.Spec(fill_color=gui.vec4(color))
+                    )
             implot.end_plot()
 
 

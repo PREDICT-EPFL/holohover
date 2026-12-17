@@ -1,11 +1,8 @@
-import copy
-
 import numpy as np
 import pytest
 
-import data
-import model
-import robot_hits as rh
+from puck_id import data, model
+from puck_id.impacts import robot_hits as rh
 
 CFG = data.load_config()
 RC = rh.constants(CFG)
@@ -31,8 +28,9 @@ def test_momentum_and_angular_momentum_are_conserved(seed):
     # about the contact point c = r_robot + r_r n (positions relative to it)
     I_p = RC["kappa"] * m_p * RC["r_p"] ** 2
     cross = lambda r, v: r[0] * v[1] - r[1] * v[0]
-    L = lambda vp_, wp_, vr_, wr_: (I_p * wp_ + RC["I_r"] * wr_ + m_p * cross(RC["r_p"] * n, vp_)
-                                    + m_r * cross(-RC["r_r"] * n, vr_))
+    L = lambda vp_, wp_, vr_, wr_: (
+        I_p * wp_ + RC["I_r"] * wr_ + m_p * cross(RC["r_p"] * n, vp_) + m_r * cross(-RC["r_r"] * n, vr_)
+    )
     assert L(vp, wp, vr, wr) == pytest.approx(L(vp1, wp1, vr1, wr1), abs=1e-12)
 
 
@@ -54,18 +52,31 @@ def test_infinitely_heavy_robot_is_the_wall_law():
         assert wp1 == pytest.approx(out[5], abs=1e-6)
 
 
-def test_fit_recovers_the_parameters_from_noisy_hits():
+@pytest.mark.parametrize("e_t", [0.0, 0.35])
+def test_regime_fit_recovers_the_parameters(e_t):
     rng = np.random.default_rng(1)
+    p = {**P, "e_t": e_t, "m_p": CFG["puck"]["mass"]}
     hits = []
-    for _ in range(40):
+    for _ in range(200):
         vp, wp, vr, wr, n = _random_hit(rng)
-        vp1, wp1, vr1, wr1 = rh.impact(vp, wp, vr, wr, n, P, RC)
-        hits.append({"n": n, "v_puck_pre": vp, "w_puck_pre": wp, "v_robot_pre": vr, "w_robot_pre": wr,
-                     "v_puck_post": vp1 + rng.normal(scale=0.01, size=2), "w_puck_post": wp1 + rng.normal(scale=0.2),
-                     "v_robot_post": vr1 + rng.normal(scale=0.005, size=2), "w_robot_post": wr1 + rng.normal(scale=0.1)})
-    cfg = copy.deepcopy(CFG)
-    p, params, _ = rh.fit(hits, cfg)
-    assert p["e_n"] == pytest.approx(P["e_n"], abs=0.02)
-    assert p["m_p"] == pytest.approx(P["m_p"], rel=0.05)
-    assert p["mu"] == pytest.approx(P["mu"], abs=0.02)
-    assert p["e_t"] == pytest.approx(P["e_t"], abs=0.08)
+        vp1, wp1, vr1, wr1 = rh.impact(vp, wp, vr, wr, n, p, RC)
+        un0, un1 = float((vp - vr) @ n), float((vp1 - vr1) @ n)
+        hits.append(
+            {
+                "n": n,
+                "v_puck_pre": vp,
+                "w_puck_pre": wp,
+                "v_robot_pre": vr,
+                "w_robot_pre": wr,
+                "v_puck_post": vp1,
+                "w_puck_post": wp1,
+                "v_robot_post": vr1,
+                "w_robot_post": wr1,
+                "e_n": -un1 / un0,
+            }
+        )
+    fitted, r = rh.fit(hits, CFG)
+    assert r["n_stick_used"] > 10 and r["n_slide"] > 10
+    assert fitted["e_n"] == pytest.approx(P["e_n"], abs=1e-9)
+    assert fitted["mu"] == pytest.approx(P["mu"], rel=1e-6)
+    assert r["e_t"] == pytest.approx(e_t, abs=1e-9)

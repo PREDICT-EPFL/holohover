@@ -152,7 +152,7 @@ coefficient equal to $\mu(1 + e_t)$ and his $\beta_0 = e_t$. It is not the indep
 friction-restitution model of Doménech-Carbó (2023), which the simulator and
 identification docs cite.
 
-Implemented in `holohover_simulator/identification/model.py` (`impact`),
+Implemented in `holohover_simulator/identification/puck_id/model.py` (`impact`),
 `holohover_simulator/src/simulator_collisions.hpp` (the hovercraft as a moving wall) and
 `puck_collision_viz.py` (both contacts, two-body masses).
 

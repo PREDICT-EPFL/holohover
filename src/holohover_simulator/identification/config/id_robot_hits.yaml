@@ -1,0 +1,4 @@
+# Robot-hit bags (docker/data/collisions-robot-puck): the puck is recorded on /puck/pose (same frame as /h3/pose).
+#   uv run identify.py --config config/id_robot_hits.yaml hits BAG [BAG ...]
+topics:
+  pose: /puck/pose

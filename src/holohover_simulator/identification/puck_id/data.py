@@ -1,4 +1,5 @@
 """Loading the puck recording from a rosbag2 MCAP file and the smoothed velocity estimates."""
+
 import math
 import os
 from dataclasses import dataclass, field
@@ -7,13 +8,13 @@ import numpy as np
 import yaml
 from scipy.signal import medfilt, savgol_filter
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "config.yaml")
 CACHE_VERSION = 4
 
 
 def load_config(path=None):
     """Default config.yaml, with an optional partial override file merged over it."""
-    with open(os.path.join(HERE, "config.yaml")) as f:
+    with open(CONFIG) as f:
         cfg = yaml.safe_load(f)
     if path:
         with open(path) as f:
@@ -61,31 +62,34 @@ def bag_paths(path):
     else:
         mcap_file, bag_dir = path, os.path.dirname(path)
     if not os.access(bag_dir, os.W_OK):
-        raise PermissionError(f"{bag_dir} is not writable, the outputs go next to the bag "
-                              f"(recorded in docker, owned by root?): sudo chown -R $USER:$USER {bag_dir}")
+        raise PermissionError(
+            f"{bag_dir} is not writable, the outputs go next to the bag "
+            f"(recorded in docker, owned by root?): sudo chown -R $USER:$USER {bag_dir}"
+        )
     return mcap_file, bag_dir
 
 
 @dataclass
 class Recording:
     """Puck samples in the table frame, times relative to t_ref (first puck stamp)."""
-    t: np.ndarray          # (N,) [s]
-    p: np.ndarray          # (N, 2) position [m]
-    yaw: np.ndarray        # (N,) [rad], wrapped
-    yaw_ok: np.ndarray     # (N,) bool, False where the yaw (and yaw rate) is not trusted
-    t_ref: float           # absolute time of t = 0 (header stamp) [s]
-    table: list            # table pose (x, y, yaw) used for the frame, in the mocap frame
+
+    t: np.ndarray  # (N,) [s]
+    p: np.ndarray  # (N, 2) position [m]
+    yaw: np.ndarray  # (N,) [rad], wrapped
+    yaw_ok: np.ndarray  # (N,) bool, False where the yaw (and yaw rate) is not trusted
+    t_ref: float  # absolute time of t = 0 (header stamp) [s]
+    table: list  # table pose (x, y, yaw) used for the frame, in the mocap frame
     source: str
     out_dir: str
-    kind: str = "state"    # "state": EKF state (velocities measured), "pose": raw mocap pose
+    kind: str = "state"  # "state": EKF state (velocities measured), "pose": raw mocap pose
     v_ekf: np.ndarray = None  # (N, 2) EKF velocity (state recordings)
     w_ekf: np.ndarray = None  # (N,) EKF yaw rate (state recordings)
     # filled by smooth()
     chunks: list = field(default_factory=list)  # (start, stop) index ranges without gaps
-    v: np.ndarray = None   # (N, 2) velocity: EKF, or Savitzky-Golay of the pose
-    a: np.ndarray = None   # (N, 2) acceleration (Savitzky-Golay of the position)
+    v: np.ndarray = None  # (N, 2) velocity: EKF, or Savitzky-Golay of the pose
+    a: np.ndarray = None  # (N, 2) acceleration (Savitzky-Golay of the position)
     yaw_u: np.ndarray = None  # (N,) unwrapped yaw, interpolated over invalid samples
-    w: np.ndarray = None   # (N,) yaw rate: EKF, or Savitzky-Golay of the pose
+    w: np.ndarray = None  # (N,) yaw rate: EKF, or Savitzky-Golay of the pose
 
     @property
     def measured_velocity(self):
@@ -192,9 +196,19 @@ def load(path, cfg):
         med = medfilt(yu, 9)
         yaw_ok[idx[np.abs(yu - med) > pre["yaw_outlier"]]] = False
 
-    rec = Recording(t=raw[:, 0] - raw[0, 0], p=p, yaw=yaw, yaw_ok=yaw_ok, t_ref=float(raw[0, 0]),
-                    table=[float(tx), float(ty), float(tyaw)], source=mcap_file, out_dir=out_dir,
-                    kind=cfg["source"], v_ekf=v, w_ekf=raw[:, 7].copy())
+    rec = Recording(
+        t=raw[:, 0] - raw[0, 0],
+        p=p,
+        yaw=yaw,
+        yaw_ok=yaw_ok,
+        t_ref=float(raw[0, 0]),
+        table=[float(tx), float(ty), float(tyaw)],
+        source=mcap_file,
+        out_dir=out_dir,
+        kind=cfg["source"],
+        v_ekf=v,
+        w_ekf=raw[:, 7].copy(),
+    )
     smooth(rec, cfg)
     return rec
 

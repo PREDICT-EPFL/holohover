@@ -20,20 +20,20 @@ Right: the table with the walls, the selected segment and the puck at the cursor
     s, ctrl+s                  save segments.yaml
     q                          quit (asks when there are unsaved changes)
 """
+
 import copy
 import os
 
 import numpy as np
 from imgui_bundle import imgui, implot
 
-import data
-import gui
-import model
+from puck_id import data, model
+from puck_id.ui import gui
 
 LABELS = ("glide", "wall_impact", "hit")
 LABEL_KEYS = {imgui.Key.g: "glide", imgui.Key.w: "wall_impact", imgui.Key.h: "hit"}
 MIN_LENGTH = 0.02  # [s]
-NEW_LENGTH = 0.5   # [s] length of a new segment
+NEW_LENGTH = 0.5  # [s] length of a new segment
 
 
 class ReviewState:
@@ -177,9 +177,12 @@ class ReviewState:
         for i, g in enumerate(self.segments):
             g["id"] = i
         self.doc["segments"] = self.segments
-        data.save_yaml(self.seg_file, self.doc,
-                       header="Puck identification segments, times in s from t_ref (first puck stamp).\n"
-                              "Edit with `identify.py review`. Labels: glide, wall_impact, hit (not fitted).")
+        data.save_yaml(
+            self.seg_file,
+            self.doc,
+            header="Puck identification segments, times in s from t_ref (first puck stamp).\n"
+            "Edit with `identify.py review`. Labels: glide, wall_impact, hit (not fitted).",
+        )
         self.dirty = False
         self.message = f"saved {len(self.segments)} segments"
         print(f"saved {len(self.segments)} segments to {self.seg_file}")
@@ -192,7 +195,7 @@ class ReviewApp:
         self.s = ReviewState(rec, seg_file)
         self.rec = r = rec
         self.axis = gui.TimeAxis(r.t[0], r.t[-1])
-        self.editing = False   # dragging a segment edge (one undo step per drag)
+        self.editing = False  # dragging a segment edge (one undo step per drag)
         self.ask_quit = False
         self.quit_now = False
         self.scroll_list = False
@@ -200,8 +203,9 @@ class ReviewApp:
         ok = r.yaw_ok
         self.yaw_ok = (r.t[ok], r.yaw[ok])
         self.yaw_bad = (r.t[~ok], r.yaw[~ok])
-        self.gaps = [(r.t[a[1] - 1], r.t[b[0]], (0.0, 0.0, 0.0, 1.0), 0.45)
-                     for a, b in zip(r.chunks[:-1], r.chunks[1:])]
+        self.gaps = [
+            (r.t[a[1] - 1], r.t[b[0]], (0.0, 0.0, 0.0, 1.0), 0.45) for a, b in zip(r.chunks[:-1], r.chunks[1:])
+        ]
         ev = self.s.events
         self.ev = {k: [e["t"] for e in ev if e["kind"] == k] for k in ("wall", "hit", "flight")}
         self.contacts = np.array([e["contact"] for e in ev if e["kind"] == "wall" and "contact" in e]).reshape(-1, 2)
@@ -328,8 +332,10 @@ class ReviewApp:
         imgui.separator()
         if s.selected is not None:
             g = s.segments[s.selected]
-            imgui.text_colored(gui.vec4(gui.LABEL_COLORS.get(g["label"], gui.MEAS)),
-                               f"selected: {g['label']}  {g['t0']:.3f} - {g['t1']:.3f} s  ({g['t1'] - g['t0']:.2f} s)")
+            imgui.text_colored(
+                gui.vec4(gui.LABEL_COLORS.get(g["label"], gui.MEAS)),
+                f"selected: {g['label']}  {g['t0']:.3f} - {g['t1']:.3f} s  ({g['t1'] - g['t0']:.2f} s)",
+            )
             for m in s.check(g):
                 imgui.text_colored(gui.vec4(gui.WALL), f"warning: {m}")
         else:
@@ -342,8 +348,12 @@ class ReviewApp:
 
     def segment_table(self):
         s = self.s
-        flags = (imgui.TableFlags_.scroll_y | imgui.TableFlags_.row_bg | imgui.TableFlags_.borders_inner_v
-                 | imgui.TableFlags_.sizing_stretch_prop)
+        flags = (
+            imgui.TableFlags_.scroll_y
+            | imgui.TableFlags_.row_bg
+            | imgui.TableFlags_.borders_inner_v
+            | imgui.TableFlags_.sizing_stretch_prop
+        )
         height = imgui.get_content_region_avail().y - imgui.get_frame_height_with_spacing() - 4
         if not imgui.begin_table("segments", 4, flags, imgui.ImVec2(0, max(100.0, height))):
             return
@@ -379,13 +389,28 @@ class ReviewApp:
         imgui.begin_child("time", imgui.ImVec2(w_time, avail.y - slider_h))
         h = gui.plot_heights(3)
         r = self.rec
-        self.time_plot("speed", "speed [m/s]", h, (0.0, self.speed_max),
-                       lambda: gui.line("speed", r.t, r.speed, gui.MEAS, legend=False))
-        self.time_plot("position", "position [m]", h, (float(np.nanmin(r.p)) - 0.05, float(np.nanmax(r.p)) + 0.05),
-                       lambda: (gui.line("x", r.t, r.p[:, 0], gui.PRED), gui.line("y", r.t, r.p[:, 1], gui.WALL)))
-        self.time_plot("yaw", "yaw [rad]", h, (-3.3, 3.3),
-                       lambda: (gui.dots("yaw", *self.yaw_ok, gui.YAW, 1.0),
-                                gui.dots("invalid", *self.yaw_bad, gui.HIT, 1.5)), x_label="time [s]")
+        self.time_plot(
+            "speed",
+            "speed [m/s]",
+            h,
+            (0.0, self.speed_max),
+            lambda: gui.line("speed", r.t, r.speed, gui.MEAS, legend=False),
+        )
+        self.time_plot(
+            "position",
+            "position [m]",
+            h,
+            (float(np.nanmin(r.p)) - 0.05, float(np.nanmax(r.p)) + 0.05),
+            lambda: (gui.line("x", r.t, r.p[:, 0], gui.PRED), gui.line("y", r.t, r.p[:, 1], gui.WALL)),
+        )
+        self.time_plot(
+            "yaw",
+            "yaw [rad]",
+            h,
+            (-3.3, 3.3),
+            lambda: (gui.dots("yaw", *self.yaw_ok, gui.YAW, 1.0), gui.dots("invalid", *self.yaw_bad, gui.HIT, 1.5)),
+            x_label="time [s]",
+        )
         imgui.end_child()
         imgui.same_line()
         imgui.begin_child("table", imgui.ImVec2(0, avail.y - slider_h))
@@ -403,8 +428,10 @@ class ReviewApp:
         implot.setup_axis_limits(gui.Y1, *ylim)
         implot.setup_legend(implot.Location_.north_east)
         s = self.s
-        bands = [(g["t0"], g["t1"], gui.LABEL_COLORS.get(g["label"], gui.MEAS), 0.35 if i == s.selected else 0.12)
-                 for i, g in enumerate(s.segments)]
+        bands = [
+            (g["t0"], g["t1"], gui.LABEL_COLORS.get(g["label"], gui.MEAS), 0.35 if i == s.selected else 0.12)
+            for i, g in enumerate(s.segments)
+        ]
         gui.spans(bands + self.gaps)
         gui.vlines("wall impact", self.ev["wall"], gui.WALL_LINE, legend=name == "speed")
         gui.vlines("hit", self.ev["hit"], gui.HIT, 1.5, legend=name == "speed")
@@ -416,8 +443,9 @@ class ReviewApp:
             g = s.segments[s.selected]
             col = gui.vec4(gui.LABEL_COLORS.get(g["label"], gui.MEAS))
             for k, key in enumerate(("t0", "t1")):
-                changed, x, _, hovered, held = implot.drag_line_x(1 + k, g[key], col, 3.0,
-                                                                   out_hovered=False, out_held=False)
+                changed, x, _, hovered, held = implot.drag_line_x(
+                    1 + k, g[key], col, 3.0, out_hovered=False, out_held=False
+                )
                 tool |= bool(hovered or held)
                 if changed:
                     if not self.editing:
@@ -427,8 +455,9 @@ class ReviewApp:
                         s.set_bounds(x, g["t1"])
                     else:
                         s.set_bounds(g["t0"], x)
-        changed, x, _, hovered, held = implot.drag_line_x(0, self.axis.cursor, gui.vec4(gui.CURSOR), 1.5,
-                                                          out_hovered=False, out_held=False)
+        changed, x, _, hovered, held = implot.drag_line_x(
+            0, self.axis.cursor, gui.vec4(gui.CURSOR), 1.5, out_hovered=False, out_held=False
+        )
         tool |= bool(hovered or held)
         if changed:
             self.move_cursor(x)

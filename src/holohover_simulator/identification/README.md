@@ -1,9 +1,30 @@
 # Puck identification
 
-Identifies a 2D model of the air-hockey puck (free flight on the table, rebound on the walls)
-from a recording of the puck EKF and the OptiTrack poses, in three steps: automatic
-segmentation, manual review, fit. A viewer then compares the measured motion with the model
-predictions.
+Identifies a 2D model of the air-hockey puck (free flight on the table, rebound on the walls
+and on a robot) from recordings of the puck EKF and the OptiTrack poses. Free flight: automatic
+segmentation, manual review, fit, and a viewer that compares the measured motion with the model.
+Impacts: the Walton parameters (`e_n`, `mu`, `e_t`) fitted by contact regime, for the walls and
+for the robot.
+
+## Layout
+
+```
+identify.py            command line (segment, review, fit, plot, walls, hits, synth)
+config/
+  config.yaml          settings, --config merges a partial file over it
+  id_collisions.yaml   override for the puck-wall bags (docker/data/collisions-puck)
+  id_robot_hits.yaml   override for the robot-hit bags (docker/data/collisions-robot-puck)
+puck_id/
+  data.py              bag reading, table frame, config and yaml helpers
+  model.py             free flight and wall impact equations
+  flight/              free-flight pipeline: segment.py, fit.py, synthetic.py (test bags)
+  impacts/             regimes.py (fit by contact regime), walls.py, robot_hits.py
+  ui/                  review and plot windows (gui.py, review.py, viewer.py), plot.py (matplotlib)
+tests/
+```
+
+Style: PEP 8 with [ruff](https://docs.astral.sh/ruff/) (line length 120, settings in
+[pyproject.toml](pyproject.toml)): `uvx ruff check .` and `uvx ruff format .`.
 
 ## Setup
 
@@ -33,7 +54,7 @@ ros2 bag record -s mcap -o puck_id_$(date +%Y-%m-%d_%H-%M-%S) \
 ```
 
 - `/puck/state` (EKF: position, yaw, velocities, yaw rate) is the data of the fit and the plots
-  (`source: state` in [config.yaml](config.yaml)).
+  (`source: state` in [config.yaml](config/config.yaml)).
 - `/optitrack/puck/pose` is used to find the segments and the walls, and to reject the EKF yaw
   where the mocap orientation is wrong. Without it everything runs on the EKF state, with worse
   impact detection (see below).
@@ -67,12 +88,13 @@ uv run identify.py review  ../../../docker/data/puck_id_...   # check and correc
 uv run identify.py fit     ../../../docker/data/puck_id_...   # fit -> results.yaml
 uv run identify.py plot    ../../../docker/data/puck_id_...   # measured vs model (windows)
 uv run identify.py plot    ../../../docker/data/puck_id_... --save   # same as PNGs in plots/
+uv run identify.py walls   ../../../docker/data/puck_id_... [BAG ...]  # wall impacts by regime -> walls.yaml
 ```
 
 The bag path is the bag directory or its `.mcap`. The outputs go next to the bag, so the bag
 directory must be writable: bags recorded in the docker container belong to root, take them
 over once with `sudo chown -R $USER:$USER ../../../docker/data`. `segment` does not overwrite reviewed segments without `--force`.
-Settings are in [config.yaml](config.yaml); `--config my.yaml` merges a partial file over it.
+Settings are in [config/config.yaml](config/config.yaml); `--config my.yaml` merges a partial file over it.
 
 ### segment
 
@@ -122,7 +144,7 @@ parameters with their 1-sigma, the walls, and the error and fitted initial state
 
 ### plot
 
-One window with three tabs ([viewer.py](viewer.py)); `--save` writes the same views as PNGs
+One window with three tabs ([viewer.py](puck_id/ui/viewer.py)); `--save` writes the same views as PNGs
 (matplotlib, no display needed).
 
 - **segments**: per segment, measured (dots) and model simulated from the fitted initial
@@ -146,7 +168,7 @@ pose (prediction error at 0.5 s: ~20 mm RMS from the EKF state, ~11 mm from the 
 
 ## Model
 
-State `(x, y, yaw, vx, vy, w)` in the table frame. Equations in [model.py](model.py).
+State `(x, y, yaw, vx, vy, w)` in the table frame. Equations in [model.py](puck_id/model.py).
 
 **Free flight**: `dv/dt = g - c_v v` and `dw/dt = -c_w w - c_wc sign(w)`. `g = (g_x, g_y)` is
 the table tilt: on the first recording every glide had about -0.015 m/s^2 along the table
@@ -154,10 +176,8 @@ whatever its direction, a tilt of ~0.1 deg. Both have closed forms, the wall con
 solved exactly. A Coulomb drag on the linear motion was tried and dropped: on the data it was
 not separable from `c_v` (its estimate was negative).
 
-**Wall impact** (Walton model): 2D version of the independent friction-restitution model of A.
-Domenech-Carbo, *On the friction/tangential restitution problem: Independent
-friction-restitution modeling of sphere rebound with arbitrary spin*, Powder Technology 2022,
-[doi:10.1016/j.powtec.2022.118141](https://doi.org/10.1016/j.powtec.2022.118141): normal
+**Wall impact** (Walton model, O. R. Walton, *Numerical simulation of inclined chute flows of
+monodisperse, inelastic, frictional spheres*, Mechanics of Materials 16, 1993, in 2D): normal
 restitution `e_n`, a Coulomb friction impulse (`mu`) that can at most stop the slip of the
 contact point, and a tangential restitution `e_t` returning a fraction of it. With the slip
 `u_t = v_t - r w`:
@@ -169,10 +189,9 @@ u_t' = u_t - sign(u_t) (1 + e_t) min(|u_t|, mu (1 + e_n) |v_n| (1 + kappa) / kap
 
 so `u_t' = -e_t u_t` when the contact sticks (small `|u_t| / |v_n|`) and the Coulomb limit when
 it slides. The change of `u_t` is split between `v_t` and `w` by `kappa = I / (m r^2)` (0.5 for a
-disk); the masses cancel. The summary plot shows this curve against the measured impacts. Note:
-the paper's full text was not available when this was written, the formulation follows its
-abstract and graphical abstract (friction slider and tangential-restitution spring in series)
-and should be checked against the paper.
+disk); the masses cancel. The summary plot shows this curve against the measured impacts. With
+`e_t = 0` this is the Box2D contact. `fit` fits `e_n`, `mu`, `e_t` together with the free flight;
+`walls` (below) fits them by regime from the impacts alone, which is what the simulators use.
 
 When the tilt pushes the puck against a wall, bounces slower than 5 mm/s become sliding along
 the wall.
@@ -223,21 +242,56 @@ replays every wall impact of `results.yaml` in the C++ simulator (box2d, elastic
 coefficients of `holohover_simulator/config/`) and writes the measured and simulated pucks to the bag
 `<bag>/impact_comparison/`. Open it in Foxglove with the layout `holohover_simulator/gui/impact_comparison.foxglove.json`.
 
-## Puck-robot impacts
+## Impacts by contact regime
 
-`identify.py hits BAG [BAG ...]` ([robot_hits.py](robot_hits.py)) measures every puck-robot contact from the
-raw poses of both bodies (`topics.pose` and `robot_hits.robot_topic`, e.g. `/h3/pose`) and fits a two-body
-version of the wall impact law (e_n, mu, e_t) plus the puck mass to the velocities right after the impacts.
-Several bags are fitted together; the result goes to `hits.yaml` and `hits.png` next to the bag (or in the
-bags' common folder). No segmentation or review step.
+`identify.py walls` and `identify.py hits` give `e_n`, `mu` and `e_t` from the velocities and spins
+measured just before and after each impact ([regimes.py](puck_id/impacts/regimes.py)). With the
+slip `u_t` of the contact point, the normal impulse `P_n` and the tangential effective mass `M_t`,
+an impact
+
+- **sticks** when `M_t |u_t| <= mu P_n`: then `u_t' = -e_t u_t`, so `e_t` is a least squares fit of
+  `u_t'` against `u_t` on these impacts (those with `|u_t|` below `regimes.*_min_slip` are left out,
+  their ratio is noise);
+- **slides** otherwise: then `|P_t| = (1 + e_t) mu P_n`, so `mu` is the median of `|P_t| / P_n` on
+  these impacts, divided by `1 + e_t`.
+
+The split uses the measured `P_n` and depends on `mu`, so both are iterated to a fixed point. `e_n`
+is the mean of the per-impact `-u_n' / u_n`. The +- are bootstraps over the impacts. A joint least
+squares of all three on all impacts is not used: the sticking impacts pull `mu` towards the
+stick/slide boundary, and `mu` and `e_t` trade off against each other.
+
+### Wall impacts
+
+`identify.py walls BAG [BAG ...]` ([walls.py](puck_id/impacts/walls.py)) reads `segments.yaml` of each
+bag (run `segment` and `review` first) and uses the wall events inside reviewed `wall_impact`
+segments. The wall does not move: `u_t = v_t - r w`, `M_t = m kappa / (1 + kappa)`. Several bags are
+fitted together; the result goes to `walls.yaml` next to the bag (or in the bags' common folder),
+with the regime of every impact.
+
+### Puck-robot impacts
+
+`identify.py hits BAG [BAG ...]` ([robot_hits.py](puck_id/impacts/robot_hits.py)) measures every
+puck-robot contact from the raw poses of both bodies (`topics.pose` and `robot_hits.robot_topic`,
+e.g. `/h3/pose`) and fits the two-body version of the law by regime, with the weighed masses
+`puck.mass` and `robot_hits.robot.mass`. The result goes to `hits.yaml` and `hits.png` next to the
+bag (or in the bags' common folder). No segmentation or review step.
 
 - Contacts: close approaches of the two centres. Line fits of the puck before/after give its velocities and
   the impact time; the robot is fitted with a line before (held still) and a parabola after (its controller
   pulls it back). Hits with unclean fits (hand, double contact, mocap), lines that do not meet, a wrong
   centre distance or no yaw rate are listed as rejected.
-- Per hit it also reports the direct e_n of the relative normal velocity and the mass ratio from the normal
-  momentum: a check of the fit and of the robot mass / radius in `robot_hits.robot`.
+- The two-body law: `u_t = (v_p - v_r).t - r_p w_p - r_r w_r` and
+  `1/M_t = 1/m_p + 1/m_r + r_p^2/I_p + r_r^2/I_r`. For an infinitely heavy robot it is the wall law.
+- Per hit it also reports the mass ratio from the normal momentum: a check of the weighed masses.
 - Record with the robot held by its LQR (`air_hockey_real.launch.py experiment:=collision_id_real.yaml
   record:=true`), robot yaw fixed, puck shot at different offsets from the robot centre (impact angles).
-- The mu/e_t coupling of the wall fit applies: with nearly head-on hits only e_n and the mass are well
-  determined. `mu_starts` restarts the fit from several mu (the cost is flat where every contact sticks).
+
+### Results (2026-12-17)
+
+| | impacts (stick / slide) | `e_n` | `mu` | `e_t` |
+|---|---|---|---|---|
+| walls, `docker/data/collisions-puck/2026112*_angle*` | 83 (39 / 44) | 0.898 +- 0.004 | 0.071 +- 0.003 | 0.36 +- 0.03 |
+| robot, `docker/data/collisions-robot-puck/0{05,06,09,10,11,12}_*` | 235 (113 / 122) | 0.730 +- 0.003 | 0.082 +- 0.005 | -0.03 +- 0.03 (0) |
+
+The robot bags record the puck on `/puck/pose`: run them with
+`--config config/id_robot_hits.yaml`.

@@ -5,14 +5,15 @@ with the model) and compared with the measured position and yaw. All segments sh
 parameters and the wall offsets. The fit runs in two stages: first only the initial states
 (model at its initial guess), then everything.
 """
+
 import time
 
 import numpy as np
 from scipy.optimize import least_squares
 from scipy.sparse import lil_matrix
 
-import model
-import segment as seg
+from puck_id import model
+from puck_id.flight import segment as seg
 
 
 def _wrap(a):
@@ -41,8 +42,15 @@ class Problem:
             if idx.size < 10:
                 continue
             ok = rec.yaw_ok[idx]
-            s = {**g, "idx": idx, "t": rec.t[idx] - g["t0"], "p": rec.p[idx],
-                 "yaw": rec.yaw[idx], "yaw_ok": ok, "x0": initial_state(rec, g, contacts)}
+            s = {
+                **g,
+                "idx": idx,
+                "t": rec.t[idx] - g["t0"],
+                "p": rec.p[idx],
+                "yaw": rec.yaw[idx],
+                "yaw_ok": ok,
+                "x0": initial_state(rec, g, contacts),
+            }
             if self.use_velocity:
                 t = rec.t[idx]
                 p_ok = np.ones(idx.size, bool)
@@ -50,24 +58,26 @@ class Problem:
                 for tc in contacts:
                     p_ok &= ~((t >= tc - 0.005) & (t <= tc + f["position_settle"]))
                     v_ok &= ~((t >= tc - 0.01) & (t <= tc + f["velocity_settle"]))
-                s.update(p_ok=p_ok, v=rec.v[idx], w=rec.w[idx], v_ok=v_ok,
-                         w_ok=v_ok & ok & np.isfinite(rec.w[idx]))
+                s.update(p_ok=p_ok, v=rec.v[idx], w=rec.w[idx], v_ok=v_ok, w_ok=v_ok & ok & np.isfinite(rec.w[idx]))
             else:
                 s["p_ok"] = np.ones(idx.size, bool)
             self.segs.append(s)
             if g["label"] == "wall_impact":
-                impact_walls |= {e["wall"] for e in events
-                                 if e["kind"] == "wall" and g["t0"] <= e["t"] <= g["t1"]}
+                impact_walls |= {e["wall"] for e in events if e["kind"] == "wall" and g["t0"] <= e["t"] <= g["t1"]}
         self.wall_free = [i for i, w in enumerate(self.walls) if f["fit_walls"] and w["name"] in impact_walls]
         self.ng = len(self.free) + len(self.wall_free)
-        self.rows = [2 * int(s["p_ok"].sum()) + int(s["yaw_ok"].sum())
-                     + (2 * int(s["v_ok"].sum()) + int(s["w_ok"].sum()) if self.use_velocity else 0)
-                     for s in self.segs]
+        self.rows = [
+            2 * int(s["p_ok"].sum())
+            + int(s["yaw_ok"].sum())
+            + (2 * int(s["v_ok"].sum()) + int(s["w_ok"].sum()) if self.use_velocity else 0)
+            for s in self.segs
+        ]
 
     # parameter vector: [free model parameters, free wall offsets, initial states]
     def pack(self, p, walls, x0s):
-        return np.concatenate([[p[k] for k in self.free], [walls[i]["offset"] for i in self.wall_free],
-                               np.concatenate(x0s)])
+        return np.concatenate(
+            [[p[k] for k in self.free], [walls[i]["offset"] for i in self.wall_free], np.concatenate(x0s)]
+        )
 
     def unpack(self, x):
         p = dict(self.p0)
@@ -75,7 +85,7 @@ class Problem:
         walls = [dict(w) for w in self.walls]
         for j, i in enumerate(self.wall_free):
             walls[i]["offset"] = float(x[len(self.free) + j])
-        x0s = x[self.ng:].reshape(-1, 6)
+        x0s = x[self.ng :].reshape(-1, 6)
         return p, walls, x0s
 
     def predict(self, s, p, walls, x0, return_impacts=False):
@@ -99,8 +109,8 @@ class Problem:
         r = 0
         for j, rows in enumerate(self.rows):
             if globals_free:
-                A[r:r + rows, : self.ng] = 1
-            A[r:r + rows, self.ng + 6 * j: self.ng + 6 * j + 6] = 1
+                A[r : r + rows, : self.ng] = 1
+            A[r : r + rows, self.ng + 6 * j : self.ng + 6 * j + 6] = 1
             r += rows
         return A
 
@@ -119,8 +129,9 @@ def initial_state(rec, g, contacts=(), window=0.06, yaw_window=0.25):
     if idx.size < 4:
         return rec.state(rec.window(g["t0"], g["t1"])[0])
     a, b = seg._line(rec.t[idx] - g["t0"], rec.p[idx])
-    t_end = min([g["t0"] + yaw_window, (g["t0"] + g["t1"]) / 2.0]
-                + [tc - 0.01 for tc in contacts if g["t0"] < tc < g["t1"]])
+    t_end = min(
+        [g["t0"] + yaw_window, (g["t0"] + g["t1"]) / 2.0] + [tc - 0.01 for tc in contacts if g["t0"] < tc < g["t1"]]
+    )
     idy = rec.window(g["t0"], max(t_end, g["t0"] + window))
     ok = idy[rec.yaw_ok[idy]]
     if ok.size >= 4:
@@ -140,13 +151,15 @@ def run(rec, seg_yaml, cfg, verbose=1):
     x = pr.pack(pr.p0, pr.walls, [s["x0"] for s in pr.segs])
     lo, hi = pr.bounds()
     x = np.clip(x, lo, hi)
-    print(f"fitting {len(pr.segs)} segments ({cfg['source']} data"
-          f"{', with velocities' if pr.use_velocity else ''}), {sum(pr.rows)} residuals, model parameters {pr.free}, "
-          f"wall offsets {[pr.walls[i]['name'] for i in pr.wall_free]}")
+    print(
+        f"fitting {len(pr.segs)} segments ({cfg['source']} data"
+        f"{', with velocities' if pr.use_velocity else ''}), {sum(pr.rows)} residuals, model parameters {pr.free}, "
+        f"wall offsets {[pr.walls[i]['name'] for i in pr.wall_free]}"
+    )
     t_start = time.time()
     # stage 1: initial states only
     free = np.zeros(x.size, bool)
-    free[pr.ng:] = True
+    free[pr.ng :] = True
 
     def sub(xf):
         xx = x.copy()
@@ -154,24 +167,28 @@ def run(rec, seg_yaml, cfg, verbose=1):
         return pr.residuals(xx)
 
     r1 = least_squares(
-        sub,                                                                # Get residuals of initial states
-        x[free],                                                            # Decision variables: initial states only
-        jac_sparsity=pr.sparsity(False).tocsr()[:, np.flatnonzero(free)],   # Jacobian helper for only the free variables
-        x_scale="jac",                                                      # Reformulate the problem with scale and update the scale each iteration using the jacobian of the problem
-        loss=f["loss"],                                                     # rho(z) = 2 * ((1 + z)**0.5 - 1). usually robust
-        f_scale=f["f_scale"],                                               # Value of soft margin between inlier and outlier residuals, default is 1.0
-        max_nfev=f["max_nfev"],                                             # maximum number of function evaluations 
-        verbose=verbose
+        sub,  # Get residuals of initial states
+        x[free],  # Decision variables: initial states only
+        jac_sparsity=pr.sparsity(False).tocsr()[:, np.flatnonzero(free)],  # Jacobian helper for only the free variables
+        x_scale="jac",  # rescale the problem with the jacobian, updated every iteration
+        loss=f["loss"],  # rho(z) = 2 * ((1 + z)**0.5 - 1). usually robust
+        f_scale=f["f_scale"],  # Value of soft margin between inlier and outlier residuals, default is 1.0
+        max_nfev=f["max_nfev"],  # maximum number of function evaluations
+        verbose=verbose,
     )
     x[free] = r1.x
     print(f"stage 1 (initial states): cost {r1.cost:.4g}")
     # stage 2: everything
     res = least_squares(
-        pr.residuals,                                                       # Get residuals of all the variables
-        x,                                                                  # Optimization for all the variables
-        bounds=(lo, hi),                                                    # Limits for the parameters set it on config
-        jac_sparsity=pr.sparsity(True),                                     # Jacobian helper considering all the variables
-        x_scale="jac", loss=f["loss"], f_scale=f["f_scale"], max_nfev=f["max_nfev"], verbose=verbose # Same as stage 1             
+        pr.residuals,  # Get residuals of all the variables
+        x,  # Optimization for all the variables
+        bounds=(lo, hi),  # Limits for the parameters set it on config
+        jac_sparsity=pr.sparsity(True),  # Jacobian helper considering all the variables
+        x_scale="jac",
+        loss=f["loss"],
+        f_scale=f["f_scale"],
+        max_nfev=f["max_nfev"],
+        verbose=verbose,  # Same as stage 1
     )
     print(f"stage 2 (all): cost {res.cost:.4g}, {res.message} ({time.time() - t_start:.0f} s)")
     return pr, res
@@ -203,8 +220,12 @@ def report(pr, res):
     for k in model.PARAMETERS:
         if k in pr.free:
             j = pr.free.index(k)
-            params[k] = {"value": float(p[k]), "std": None if np.isnan(std[j]) else float(std[j]),
-                         "fitted": True, "at_bound": bool(at_bound[j])}
+            params[k] = {
+                "value": float(p[k]),
+                "std": None if np.isnan(std[j]) else float(std[j]),
+                "fitted": True,
+                "at_bound": bool(at_bound[j]),
+            }
         else:
             params[k] = {"value": float(spec[k]["value"]), "std": None, "fitted": False}
     for j, i in enumerate(pr.wall_free):
@@ -223,27 +244,44 @@ def report(pr, res):
             ev = np.linalg.norm(st[s["v_ok"], 3:5] - s["v"][s["v_ok"]], axis=1)
             all_v.append(ev)
         by_label.setdefault(s["label"], []).append(ep)
-        seg_out.append({"id": s["id"], "label": s["label"], "t0": s["t0"], "t1": s["t1"],
-                        "state0": [round(float(c), 6) for c in x0],
-                        "rms_position_mm": round(1e3 * float(np.sqrt(np.mean(ep ** 2))), 3),
-                        "rms_yaw_deg": round(float(np.degrees(np.sqrt(np.mean(ey ** 2)))) if ey.size else 0.0, 3),
-                        "model_impacts": len(imp),
-                        **({"rms_velocity_mm_s": round(1e3 * float(np.sqrt(np.mean(ev ** 2))), 2) if ev.size else None}
-                           if ev is not None else {})})
+        seg_out.append(
+            {
+                "id": s["id"],
+                "label": s["label"],
+                "t0": s["t0"],
+                "t1": s["t1"],
+                "state0": [round(float(c), 6) for c in x0],
+                "rms_position_mm": round(1e3 * float(np.sqrt(np.mean(ep**2))), 3),
+                "rms_yaw_deg": round(float(np.degrees(np.sqrt(np.mean(ey**2)))) if ey.size else 0.0, 3),
+                "model_impacts": len(imp),
+                **(
+                    {"rms_velocity_mm_s": round(1e3 * float(np.sqrt(np.mean(ev**2))), 2) if ev.size else None}
+                    if ev is not None
+                    else {}
+                ),
+            }
+        )
     all_p, all_y = np.concatenate(all_p), np.concatenate(all_y)
-    rms = lambda e: round(float(np.sqrt(np.mean(e ** 2))), 6)
+    rms = lambda e: round(float(np.sqrt(np.mean(e**2))), 6)
     out = {
         "parameters": params,
         "puck": {"radius": pr.radius, "kappa": pr.kappa},
-        "walls": [{**w2, **({"offset_std": w["offset_std"]} if w.get("offset_std") is not None else {})}
-                  for w, w2 in zip(walls, model.walls_to_yaml(walls))],
-        "fit": {"segments": len(pr.segs), "residuals": int(res.fun.size), "cost": float(res.cost),
-                "message": res.message, "success": bool(res.success),
-                "rms_position_mm": round(1e3 * rms(all_p), 3),
-                "rms_position_mm_by_label": {k: round(1e3 * rms(np.concatenate(v)), 3) for k, v in by_label.items()},
-                "rms_yaw_deg": round(float(np.degrees(rms(all_y))), 3),
-                **({"rms_velocity_mm_s": round(1e3 * rms(np.concatenate(all_v)), 2)} if all_v else {}),
-                "data": pr.cfg["source"]},
+        "walls": [
+            {**w2, **({"offset_std": w["offset_std"]} if w.get("offset_std") is not None else {})}
+            for w, w2 in zip(walls, model.walls_to_yaml(walls))
+        ],
+        "fit": {
+            "segments": len(pr.segs),
+            "residuals": int(res.fun.size),
+            "cost": float(res.cost),
+            "message": res.message,
+            "success": bool(res.success),
+            "rms_position_mm": round(1e3 * rms(all_p), 3),
+            "rms_position_mm_by_label": {k: round(1e3 * rms(np.concatenate(v)), 3) for k, v in by_label.items()},
+            "rms_yaw_deg": round(float(np.degrees(rms(all_y))), 3),
+            **({"rms_velocity_mm_s": round(1e3 * rms(np.concatenate(all_v)), 2)} if all_v else {}),
+            "data": pr.cfg["source"],
+        },
         "segments": seg_out,
     }
     return out
@@ -251,7 +289,16 @@ def report(pr, res):
 
 def summary_text(out):
     lines = ["model parameters (1 sigma):"]
-    units = {"c_v": "1/s", "g_x": "m/s^2", "g_y": "m/s^2", "c_w": "1/s", "c_wc": "rad/s^2", "e_n": "", "mu": "", "e_t": ""}
+    units = {
+        "c_v": "1/s",
+        "g_x": "m/s^2",
+        "g_y": "m/s^2",
+        "c_w": "1/s",
+        "c_wc": "rad/s^2",
+        "e_n": "",
+        "mu": "",
+        "e_t": "",
+    }
     for k, v in out["parameters"].items():
         sd = f" +- {v['std']:.3g}" if v.get("std") is not None else ""
         flag = "" if v["fitted"] else "  (fixed)"
@@ -259,12 +306,14 @@ def summary_text(out):
         lines.append(f"  {k:5s} = {v['value']:.4g}{sd} {units[k]}{flag}")
     f = out["fit"]
     vel = f" velocity {f['rms_velocity_mm_s']} mm/s," if "rms_velocity_mm_s" in f else ""
-    lines.append(f"rms error ({f['data']} data): position {f['rms_position_mm']} mm {f['rms_position_mm_by_label']},"
-                 f"{vel} yaw {f['rms_yaw_deg']} deg")
+    lines.append(
+        f"rms error ({f['data']} data): position {f['rms_position_mm']} mm {f['rms_position_mm_by_label']},"
+        f"{vel} yaw {f['rms_yaw_deg']} deg"
+    )
     p = {k: v["value"] for k, v in out["parameters"].items()}
     lines += [
         "for the simulators (they model less than this fit, see README):",
-        f"  python-sim config.json  table.friction ~ c_v = {p['c_v']:.4g}   shot_mpc.restitution ~ e_n = {p['e_n']:.3g}",
+        f"  python-sim config.json  table.friction ~ c_v = {p['c_v']:.4g}  shot_mpc.restitution ~ e_n = {p['e_n']:.3g}",
         f"  C++ simulator (Box2D)   linearDamping ~ c_v = {p['c_v']:.4g}, angularDamping ~ c_w = {p['c_w']:.4g}, "
         f"restitution ~ e_n = {p['e_n']:.3g}, friction ~ mu = {p['mu']:.3g}",
     ]

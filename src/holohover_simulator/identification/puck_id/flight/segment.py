@@ -13,10 +13,11 @@
    impact_window on both sides, and what is left between them becomes glide segments. Hit
    segments are kept for the review but not fitted (the model has no robot contact).
 """
+
 import numpy as np
 from scipy.signal import find_peaks
 
-import model
+from puck_id import model
 
 AXES = [("x_min", (1.0, 0.0)), ("x_max", (-1.0, 0.0)), ("y_min", (0.0, 1.0)), ("y_max", (0.0, -1.0))]
 LABELS = ("glide", "wall_impact", "hit")
@@ -52,8 +53,15 @@ def local_fits(rec, tk, t_lo, t_hi, cfg):
     tau = -float(da @ db) / float(db @ db) if db @ db > 1e-12 else 0.0
     tau = float(np.clip(tau, -eg - 0.01, eg + 0.01))
     p1, p2 = a1 + b1 * tau, a2 + b2 * tau
-    out = {"t": tk + tau, "contact": (p1 + p2) / 2.0, "miss": float(np.linalg.norm(p1 - p2)),
-           "v_pre": b1, "v_post": b2, "w_pre": None, "w_post": None}
+    out = {
+        "t": tk + tau,
+        "contact": (p1 + p2) / 2.0,
+        "miss": float(np.linalg.norm(p1 - p2)),
+        "v_pre": b1,
+        "v_post": b2,
+        "w_pre": None,
+        "w_post": None,
+    }
     for key, idx in (("w_pre", pre), ("w_post", post)):
         ok = idx[rec.yaw_ok[idx]]
         if ok.size >= 6:
@@ -218,10 +226,26 @@ def to_yaml(rec, walls, events, segments):
         "t_ref": rec.t_ref,
         "table_pose_in_mocap": [round(c, 5) for c in rec.table],
         "walls": model.walls_to_yaml(walls),
-        "events": [{"t": r(e["t"]), "kind": e["kind"], "wall": e["wall"],
-                    **({"contact": r(e["contact"]), "v_pre": r(e["v_pre"]), "v_post": r(e["v_post"]),
-                        "w_pre": r(e["w_pre"]), "w_post": r(e["w_post"])} if "contact" in e else {})}
-                   for e in events],
-        "segments": [{"id": i, "label": g["label"], "t0": r(g["t0"]), "t1": r(g["t1"])}
-                     for i, g in enumerate(segments)],
+        "events": [
+            {
+                "t": r(e["t"]),
+                "kind": e["kind"],
+                "wall": e["wall"],
+                **(
+                    {
+                        "contact": r(e["contact"]),
+                        "v_pre": r(e["v_pre"]),
+                        "v_post": r(e["v_post"]),
+                        "w_pre": r(e["w_pre"]),
+                        "w_post": r(e["w_post"]),
+                    }
+                    if "contact" in e
+                    else {}
+                ),
+            }
+            for e in events
+        ],
+        "segments": [
+            {"id": i, "label": g["label"], "t0": r(g["t0"]), "t1": r(g["t1"])} for i, g in enumerate(segments)
+        ],
     }

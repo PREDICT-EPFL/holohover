@@ -3,6 +3,7 @@
 Run the windows on a machine with a display (not over ssh X forwarding: every frame is sent
 as an image, a few frames per second at best).
 """
+
 import contextlib
 
 import numpy as np
@@ -32,9 +33,18 @@ def line(label, x, y, color, weight=1.0, legend=True):
 
 
 def dots(label, x, y, color, size=1.5, legend=True):
-    implot.plot_scatter(label, _arr(x), _arr(y),
-                        implot.Spec(marker=implot.Marker_.circle, marker_size=size, marker_line_color=vec4(color),
-                                    marker_fill_color=vec4(color), flags=0 if legend else implot.ItemFlags_.no_legend))
+    implot.plot_scatter(
+        label,
+        _arr(x),
+        _arr(y),
+        implot.Spec(
+            marker=implot.Marker_.circle,
+            marker_size=size,
+            marker_line_color=vec4(color),
+            marker_fill_color=vec4(color),
+            flags=0 if legend else implot.ItemFlags_.no_legend,
+        ),
+    )
 
 
 def scatter(label, x, y, size=3.0):
@@ -44,13 +54,19 @@ def scatter(label, x, y, size=3.0):
 
 def vlines(label, xs, color, weight=1.0, legend=True):
     if len(xs):
-        implot.plot_inf_lines(label, _arr(xs), implot.Spec(line_color=vec4(color), line_weight=weight,
-                                                           flags=0 if legend else implot.ItemFlags_.no_legend))
+        implot.plot_inf_lines(
+            label,
+            _arr(xs),
+            implot.Spec(line_color=vec4(color), line_weight=weight, flags=0 if legend else implot.ItemFlags_.no_legend),
+        )
 
 
 def hline(label, y, color, weight=1.0):
-    implot.plot_inf_lines(label, _arr([y]), implot.Spec(line_color=vec4(color), line_weight=weight,
-                                                        flags=implot.InfLinesFlags_.horizontal))
+    implot.plot_inf_lines(
+        label,
+        _arr([y]),
+        implot.Spec(line_color=vec4(color), line_weight=weight, flags=implot.InfLinesFlags_.horizontal),
+    )
 
 
 def spans(intervals, alpha=0.18):
@@ -170,8 +186,12 @@ def fullscreen(name):
     vp = imgui.get_main_viewport()
     imgui.set_next_window_pos(vp.work_pos)
     imgui.set_next_window_size(vp.work_size)
-    flags = (imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_saved_settings
-             | imgui.WindowFlags_.no_bring_to_front_on_focus)
+    flags = (
+        imgui.WindowFlags_.no_decoration
+        | imgui.WindowFlags_.no_move
+        | imgui.WindowFlags_.no_saved_settings
+        | imgui.WindowFlags_.no_bring_to_front_on_focus
+    )
     imgui.begin(name, None, flags)
     yield  # no end() after an exception: it would hide the error with an imgui assert
     imgui.end()

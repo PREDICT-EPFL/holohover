@@ -11,6 +11,7 @@ The interactive window is viewer.py. Three views:
   summary   impact law against every measured impact, glide accelerations and spin decay
             against the model, and the prediction error against the horizon.
 """
+
 import os
 
 import matplotlib
@@ -19,8 +20,8 @@ matplotlib.use("Agg")  # export only, the window is viewer.py
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 
-import model  # noqa: E402
-import segment as seg  # noqa: E402
+from puck_id import model  # noqa: E402
+from puck_id.flight import segment as seg  # noqa: E402
 
 C_MEAS = "0.25"
 C_MODEL = "tab:red"
@@ -124,8 +125,16 @@ def segment_curves(R, g):
     shift = 0.0
     if ok.any():
         shift = 2 * np.pi * np.round(np.median(r.yaw_u[idx][ok] - st_m[ok, 2]) / (2 * np.pi))
-    return {"idx": idx, "ctx": ctx, "t": g["t0"] + tt, "st": st, "impacts": imp, "st_meas": st_m,
-            "yaw": st[:, 2] + shift, "err_mm": 1e3 * np.linalg.norm(st_m[:, 0:2] - r.p[idx], axis=1)}
+    return {
+        "idx": idx,
+        "ctx": ctx,
+        "t": g["t0"] + tt,
+        "st": st,
+        "impacts": imp,
+        "st_meas": st_m,
+        "yaw": st[:, 2] + shift,
+        "err_mm": 1e3 * np.linalg.norm(st_m[:, 0:2] - r.p[idx], axis=1),
+    }
 
 
 class SegmentView:
@@ -137,13 +146,20 @@ class SegmentView:
             self.i = ids.index(start) if start in ids else 0
         self.fan = True
         self.fig = plt.figure(figsize=(16, 9.5))
-        gs = self.fig.add_gridspec(4, 3, width_ratios=[1, 1, 1.1], hspace=0.35, wspace=0.25,
-                                   left=0.05, right=0.98, top=0.92, bottom=0.06)
+        gs = self.fig.add_gridspec(
+            4, 3, width_ratios=[1, 1, 1.1], hspace=0.35, wspace=0.25, left=0.05, right=0.98, top=0.92, bottom=0.06
+        )
         f = self.fig
-        self.ax = {"x": f.add_subplot(gs[0, 0]), "y": f.add_subplot(gs[0, 1]),
-                   "vx": f.add_subplot(gs[1, 0]), "vy": f.add_subplot(gs[1, 1]),
-                   "yaw": f.add_subplot(gs[2, 0]), "w": f.add_subplot(gs[2, 1]),
-                   "err": f.add_subplot(gs[3, 0:2]), "xy": f.add_subplot(gs[:, 2])}
+        self.ax = {
+            "x": f.add_subplot(gs[0, 0]),
+            "y": f.add_subplot(gs[0, 1]),
+            "vx": f.add_subplot(gs[1, 0]),
+            "vy": f.add_subplot(gs[1, 1]),
+            "yaw": f.add_subplot(gs[2, 0]),
+            "w": f.add_subplot(gs[2, 1]),
+            "err": f.add_subplot(gs[3, 0:2]),
+            "xy": f.add_subplot(gs[:, 2]),
+        }
 
     def draw(self):
         R, r = self.R, self.R.rec
@@ -152,7 +168,7 @@ class SegmentView:
             a.clear()
         pad = SEGMENT_PAD
         c = segment_curves(R, g)
-        idx, ctx, st, imp, tm, st_m = c["idx"], c["ctx"], c["st"], c["impacts"], c["t"], c["st_meas"]
+        idx, ctx, st, imp, tm = c["idx"], c["ctx"], c["st"], c["impacts"], c["t"]
 
         def meas(ax, y, ok=None, ylabel=""):
             sl = ctx if ok is None else ctx[ok[ctx]]
@@ -188,7 +204,7 @@ class SegmentView:
         axy.set_xlabel("x [m]")
         axy.set_ylabel("y [m]")
         if self.fan:
-            for ts, tp, sp in R.predictions(g["t0"] - pad, g["t1"] + pad, self.horizon, self.every):
+            for _ts, tp, sp in R.predictions(g["t0"] - pad, g["t1"] + pad, self.horizon, self.every):
                 for key, col in (("x", 0), ("y", 1), ("vx", 3), ("vy", 4), ("w", 5)):
                     self.ax[key].plot(tp, sp[:, col], color=C_PRED, lw=0.7, alpha=0.7)
                 axy.plot(sp[:, 0], sp[:, 1], color=C_PRED, lw=0.7, alpha=0.7)
@@ -197,10 +213,17 @@ class SegmentView:
             self.ax[key].set_xlim(r.t[ctx[0]], r.t[ctx[-1]])
         self.ax["x"].legend(loc="best", fontsize=8)
         axy.legend(loc="best", fontsize=8)
-        fan = f"   blue: predictions over {self.horizon:.2f} s from the measured state every {self.every:.2f} s" if self.fan else ""
-        self.fig.suptitle(f"segment {g['id']} ({self.i + 1}/{len(R.segments)}): {g['label']}, "
-                          f"{g['t0']:.2f}-{g['t1']:.2f} s, rms position {g['rms_position_mm']:.2f} mm, "
-                          f"yaw {g['rms_yaw_deg']:.2f} deg, model impacts {len(imp)}{fan}", fontsize=10)
+        fan = (
+            f"   blue: predictions over {self.horizon:.2f} s from the measured state every {self.every:.2f} s"
+            if self.fan
+            else ""
+        )
+        self.fig.suptitle(
+            f"segment {g['id']} ({self.i + 1}/{len(R.segments)}): {g['label']}, "
+            f"{g['t0']:.2f}-{g['t1']:.2f} s, rms position {g['rms_position_mm']:.2f} mm, "
+            f"yaw {g['rms_yaw_deg']:.2f} deg, model impacts {len(imp)}{fan}",
+            fontsize=10,
+        )
 
 
 def _walls(ax, walls, pts):
@@ -234,37 +257,51 @@ def timeline(R, horizon, every, t_range):
         axs[1].plot(tp[0], sp[0, 1], ".", color=C_PRED, ms=2)
         idx = r.window(tp[0], tp[-1])
         if idx.size:
-            e = np.linalg.norm(np.column_stack([np.interp(r.t[idx], tp, sp[:, 0]),
-                                                np.interp(r.t[idx], tp, sp[:, 1])]) - r.p[idx], axis=1)
+            e = np.linalg.norm(
+                np.column_stack([np.interp(r.t[idx], tp, sp[:, 0]), np.interp(r.t[idx], tp, sp[:, 1])]) - r.p[idx],
+                axis=1,
+            )
             err_t.append(ts)
             err_v.append(1e3 * e[-1])
     axs[2].plot(err_t, err_v, ".", color=C_PRED, ms=3)
     axs[2].set_yscale("log")
-    axs[2].set_ylabel(f"error at the end of the\nprediction [mm]")
+    axs[2].set_ylabel("error at the end of the\nprediction [mm]")
     axs[2].set_xlabel("time [s]")
     for g in R.segments:
         for ax in axs:
-            ax.axvspan(g["t0"], g["t1"], color="tab:green" if g["label"] == "glide" else "tab:orange",
-                       alpha=0.12, lw=0)
+            ax.axvspan(g["t0"], g["t1"], color="tab:green" if g["label"] == "glide" else "tab:orange", alpha=0.12, lw=0)
     for e in R.events:
         if e["kind"] in ("wall", "hit"):
             for ax in axs:
-                ax.axvline(e["t"], color="tab:red" if e["kind"] == "hit" else "0.6", lw=0.6,
-                           ls="-" if e["kind"] == "hit" else ":")
+                ax.axvline(
+                    e["t"],
+                    color="tab:red" if e["kind"] == "hit" else "0.6",
+                    lw=0.6,
+                    ls="-" if e["kind"] == "hit" else ":",
+                )
     axs[0].set_xlim(t0, t1)
     fig.text(0.5, 0.975, "Ground truth vs model", ha="center", va="top", fontsize=13)
-    fig.text(0.5, 0.94, f"model predictions over {horizon:.2f} s, started every {every:.2f} s from the "
-             "measured state", ha="center", fontsize=9)
+    fig.text(
+        0.5,
+        0.94,
+        f"model predictions over {horizon:.2f} s, started every {every:.2f} s from the measured state",
+        ha="center",
+        fontsize=9,
+    )
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    handles = [Line2D([], [], ls="", marker=".", color=C_MEAS, label="measured (ground truth)"),
-               Line2D([], [], color=C_PRED, marker=".", ms=4, label="model prediction (dot: start)"),
-               Line2D([], [], color="tab:red", lw=1, label="hit (not modelled)"),
-               Line2D([], [], color="0.6", lw=1, ls=":", label="wall impact"),
-               Patch(color="tab:green", alpha=0.25, label="glide segment"),
-               Patch(color="tab:orange", alpha=0.25, label="wall impact segment")]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.93), ncol=len(handles),
-               fontsize=9, frameon=False)
+
+    handles = [
+        Line2D([], [], ls="", marker=".", color=C_MEAS, label="measured (ground truth)"),
+        Line2D([], [], color=C_PRED, marker=".", ms=4, label="model prediction (dot: start)"),
+        Line2D([], [], color="tab:red", lw=1, label="hit (not modelled)"),
+        Line2D([], [], color="0.6", lw=1, ls=":", label="wall impact"),
+        Patch(color="tab:green", alpha=0.25, label="glide segment"),
+        Patch(color="tab:orange", alpha=0.25, label="wall impact segment"),
+    ]
+    fig.legend(
+        handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.93), ncol=len(handles), fontsize=9, frameon=False
+    )
     fig.tight_layout(rect=(0, 0.03, 1, 0.9))
     return fig
 
@@ -306,10 +343,19 @@ def impact_stats(R):
         if vn1 >= -0.05:
             continue
         along = e["contact"][0] if abs(n[1]) > abs(n[0]) else e["contact"][1]
-        rows.append({"t": e["t"], "wall": e["wall"], "along": along,
-                     "vn1": vn1, "e_n": -vn2 / vn1, "angle": np.degrees(np.arctan2(abs(v1 @ t), -vn1)),
-                     "speed": np.linalg.norm(v1), "psi": abs(ut1) / -vn1,
-                     "ratio": ut2 / ut1 if abs(ut1) > 0.02 else np.nan})
+        rows.append(
+            {
+                "t": e["t"],
+                "wall": e["wall"],
+                "along": along,
+                "vn1": vn1,
+                "e_n": -vn2 / vn1,
+                "angle": np.degrees(np.arctan2(abs(v1 @ t), -vn1)),
+                "speed": np.linalg.norm(v1),
+                "psi": abs(ut1) / -vn1,
+                "ratio": ut2 / ut1 if abs(ut1) > 0.02 else np.nan,
+            }
+        )
     return rows
 
 
@@ -323,8 +369,17 @@ def summary(R, horizon):
     sc = None
     for k, name in enumerate(sorted({i["wall"] for i in imp})):
         sub = [i for i in imp if i["wall"] == name]
-        sc = ax.scatter([i["along"] for i in sub], [i["e_n"] for i in sub], c=[i["angle"] for i in sub],
-                        cmap="viridis", vmin=0, vmax=60, s=22, marker="os^v"[k % 4], label=name)
+        sc = ax.scatter(
+            [i["along"] for i in sub],
+            [i["e_n"] for i in sub],
+            c=[i["angle"] for i in sub],
+            cmap="viridis",
+            vmin=0,
+            vmax=60,
+            s=22,
+            marker="os^v"[k % 4],
+            label=name,
+        )
     if sc is not None:
         fig.colorbar(sc, ax=ax, label="incidence angle from the normal [deg]")
     ax.axhline(p["e_n"], color=C_MODEL, label=f"model e_n = {p['e_n']:.3f}")
@@ -338,8 +393,12 @@ def summary(R, horizon):
     ratio = np.array([i["ratio"] for i in imp]) if imp else np.empty(0)
     ax.plot(psi, ratio, "o", ms=4, color=C_MEAS, label="measured")
     xs = np.linspace(1e-3, max(1.0, np.nanmax(psi) * 1.1 if psi.size else 1.0), 300)
-    ax.plot(xs, model.tangential_ratio(xs, p["e_n"], p["mu"], p["e_t"], R.kappa), color=C_MODEL,
-            label=f"model mu = {p['mu']:.3f}, e_t = {p['e_t']:.3f}")
+    ax.plot(
+        xs,
+        model.tangential_ratio(xs, p["e_n"], p["mu"], p["e_t"], R.kappa),
+        color=C_MODEL,
+        label=f"model mu = {p['mu']:.3f}, e_t = {p['e_t']:.3f}",
+    )
     ax.axhline(-p["e_t"], color=C_MODEL, ls=":", lw=0.8)
     ax.set_xlabel("|u_t| / |v_n| before the impact  (u_t = v_t - r w, contact slip)")
     ax.set_ylabel("u_t' / u_t")
@@ -361,8 +420,10 @@ def summary(R, horizon):
         ax.set_ylim(-lim, lim)
     ax.set_xlabel("model  g - c_v v  [mm/s^2]")
     ax.set_ylabel("measured (quadratic fit per glide) [mm/s^2]")
-    ax.set_title(f"glide acceleration: c_v = {p['c_v']:.4f} 1/s, g = ({1e3 * p['g_x']:.1f}, {1e3 * p['g_y']:.1f}) mm/s^2",
-                 fontsize=10)
+    ax.set_title(
+        f"glide acceleration: c_v = {p['c_v']:.4f} 1/s, g = ({1e3 * p['g_x']:.1f}, {1e3 * p['g_y']:.1f}) mm/s^2",
+        fontsize=10,
+    )
     ax.legend(fontsize=8)
     # (d) spin decay
     ax = axs[1, 0]
@@ -371,8 +432,12 @@ def summary(R, horizon):
         dw = np.array([row["dw"] for row in gl])
         ax.plot(w, dw, "o", ms=4, color=C_MEAS, label="measured (per glide)")
         ws = np.linspace(np.nanmin(w) - 1, np.nanmax(w) + 1, 200)
-        ax.plot(ws, -p["c_w"] * ws - p["c_wc"] * np.sign(ws), color=C_MODEL,
-                label=f"model c_w = {p['c_w']:.3f}, c_wc = {p['c_wc']:.3f}")
+        ax.plot(
+            ws,
+            -p["c_w"] * ws - p["c_wc"] * np.sign(ws),
+            color=C_MODEL,
+            label=f"model c_w = {p['c_w']:.3f}, c_wc = {p['c_wc']:.3f}",
+        )
     ax.set_xlabel("yaw rate [rad/s]")
     ax.set_ylabel("yaw acceleration [rad/s^2]")
     ax.set_title("spin decay", fontsize=10)
@@ -390,8 +455,11 @@ def summary(R, horizon):
     # (f) per segment rms
     ax = axs[1, 2]
     ids = [g["id"] for g in R.segments]
-    ax.bar(range(len(ids)), [g["rms_position_mm"] for g in R.segments],
-           color=["tab:green" if g["label"] == "glide" else "tab:orange" for g in R.segments])
+    ax.bar(
+        range(len(ids)),
+        [g["rms_position_mm"] for g in R.segments],
+        color=["tab:green" if g["label"] == "glide" else "tab:orange" for g in R.segments],
+    )
     ax.set_xlabel("segment (green: glide, orange: wall impact)")
     ax.set_ylabel("rms position error [mm]")
     ax.set_title("fit error per segment", fontsize=10)
@@ -427,6 +495,7 @@ def run(rec, seg_yaml, res, cfg, save_dir=None, segment_id=None, horizon=None, e
     R = Results(rec, seg_yaml, res, cfg)
     if save_dir:
         import matplotlib
+
         matplotlib.use("Agg")
         os.makedirs(save_dir, exist_ok=True)
         fig = summary(R, horizon)
@@ -448,5 +517,6 @@ def run(rec, seg_yaml, res, cfg, save_dir=None, segment_id=None, horizon=None, e
         plt.close(view.fig)
         print(f"wrote plots to {save_dir}")
         return
-    import viewer
+    from puck_id.ui import viewer
+
     viewer.run(R, segment_id, horizon, every)

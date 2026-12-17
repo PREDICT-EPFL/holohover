@@ -28,6 +28,7 @@ which is -e_t u_t when the contact sticks and the Coulomb limit when it slides. 
 shared between v_t and w: dv_t = kappa/(1+kappa) du, dw = -du / (r (1+kappa)).
 The masses cancel, the impact only needs r and kappa.
 """
+
 import numpy as np
 from scipy.optimize import brentq
 
@@ -96,6 +97,7 @@ def _first_contact(h0, a, b, c, horizon):
 
     h is the distance to a wall (h0 >= 0), a and b the normal velocity and acceleration.
     dh/dt = a exp(-ct) + b t phi1(ct) changes sign at most once, at t_ext."""
+
     def h(t):
         return float(h0 + a * t * _phi1(c * t) + b * t * t * _phi2(c * t))
 
@@ -213,5 +215,7 @@ def walls_from_yaml(items):
 
 
 def walls_to_yaml(walls):
-    return [{"name": w["name"], "normal": [round(float(c), 6) for c in w["normal"]],
-             "offset": round(float(w["offset"]), 5)} for w in walls]
+    return [
+        {"name": w["name"], "normal": [round(float(c), 6) for c in w["normal"]], "offset": round(float(w["offset"]), 5)}
+        for w in walls
+    ]

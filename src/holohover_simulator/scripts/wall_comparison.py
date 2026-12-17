@@ -21,7 +21,7 @@ EW_OLD = 0.9  # table.restitution of the old planner (elastic)
 
 
 def walton(v, w, n, e_n, mu, e_t):
-    """identification/model.py impact(): velocity and spin after a wall impact, n into the table."""
+    """identification/puck_id/model.py impact(): velocity and spin after a wall impact, n into the table."""
     t = np.array([-n[1], n[0]])
     vn, vt = v @ n, v @ t
     ut = vt - R_P * w

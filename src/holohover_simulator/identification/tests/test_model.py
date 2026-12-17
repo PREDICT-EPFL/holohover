@@ -2,19 +2,30 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-import model
+from puck_id import model
 
 P = {"c_v": 0.3, "g_x": 0.05, "g_y": -0.08, "c_w": 0.5, "c_wc": 1.0, "e_n": 0.8, "mu": 0.2, "e_t": 0.4}
 R, K = 0.035, 0.5
-BOX = [model.make_wall("x_min", [1, 0], 0.0), model.make_wall("x_max", [-1, 0], -2.0),
-       model.make_wall("y_min", [0, 1], 0.0), model.make_wall("y_max", [0, -1], -1.0)]
+BOX = [
+    model.make_wall("x_min", [1, 0], 0.0),
+    model.make_wall("x_max", [-1, 0], -2.0),
+    model.make_wall("y_min", [0, 1], 0.0),
+    model.make_wall("y_max", [0, -1], -1.0),
+]
 
 
 def _ode(p):
     def f(t, s):
         w = s[5]
-        return [s[3], s[4], w, p["g_x"] - p["c_v"] * s[3], p["g_y"] - p["c_v"] * s[4],
-                -p["c_w"] * w - p["c_wc"] * np.sign(w)]
+        return [
+            s[3],
+            s[4],
+            w,
+            p["g_x"] - p["c_v"] * s[3],
+            p["g_y"] - p["c_v"] * s[4],
+            -p["c_w"] * w - p["c_wc"] * np.sign(w),
+        ]
+
     return f
 
 
@@ -70,8 +81,15 @@ def test_impact_never_creates_energy():
         assert energy(o) <= energy(s) + 1e-12
 
 
-@pytest.mark.parametrize("p", [P, {**P, "c_v": 0.0, "g_y": -0.5}, {**P, "e_n": 0.2, "g_y": -0.6},
-                               {**P, "c_v": 0.0, "g_x": 0.3, "g_y": -0.4, "e_n": 0.95}])
+@pytest.mark.parametrize(
+    "p",
+    [
+        P,
+        {**P, "c_v": 0.0, "g_y": -0.5},
+        {**P, "e_n": 0.2, "g_y": -0.6},
+        {**P, "c_v": 0.0, "g_x": 0.3, "g_y": -0.4, "e_n": 0.95},
+    ],
+)
 def test_rollout_stays_inside_the_walls(p):
     t = np.linspace(0, 20, 8000)
     st = model.rollout([1, 0.5, 0, 1.5, 0.9, 1], t, p, BOX, R, K)
@@ -81,8 +99,9 @@ def test_rollout_stays_inside_the_walls(p):
 
 def test_rollout_turns_back_before_the_wall():
     # the tilt stops the puck 4.5 cm before y_max
-    st, imp = model.rollout([1, 0.9, 0, 0, 0.3, 0], np.linspace(0, 0.5, 100), {**P, "c_v": 0.0, "g_y": -1.0},
-                            BOX, R, K, return_impacts=True)
+    st, imp = model.rollout(
+        [1, 0.9, 0, 0, 0.3, 0], np.linspace(0, 0.5, 100), {**P, "c_v": 0.0, "g_y": -1.0}, BOX, R, K, return_impacts=True
+    )
     assert not imp
     assert st[:, 1].max() == pytest.approx(0.945, abs=1e-3)
 

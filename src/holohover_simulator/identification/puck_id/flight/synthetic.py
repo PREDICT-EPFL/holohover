@@ -6,12 +6,13 @@ one gap. Poses are written in a mocap frame rotated and shifted from the table f
 with the table pose, as rosbag2 MCAP. An EKF-like state (position, yaw, velocities with noise,
 no filter dynamics) is written at 100 Hz on the state topic.
 """
+
 import math
 import os
 
 import numpy as np
 
-import model
+from puck_id import model
 
 TRUE = {"c_v": 0.03, "g_x": -0.012, "g_y": 0.008, "c_w": 0.05, "c_wc": 0.05, "e_n": 0.87, "mu": 0.08, "e_t": 0.45}
 BOX = (0.45, 2.0, 0.0, 1.0)  # x_min, x_max, y_min, y_max of the puck centre in the table frame
@@ -68,8 +69,12 @@ float64 w
 
 def walls():
     x0, x1, y0, y1 = BOX
-    return [model.make_wall("x_min", [1, 0], x0), model.make_wall("x_max", [-1, 0], -x1),
-            model.make_wall("y_min", [0, 1], y0), model.make_wall("y_max", [0, -1], -y1)]
+    return [
+        model.make_wall("x_min", [1, 0], x0),
+        model.make_wall("x_max", [-1, 0], -x1),
+        model.make_wall("y_min", [0, 1], y0),
+        model.make_wall("y_max", [0, -1], -y1),
+    ]
 
 
 def trajectory(duration, cfg, seed=0, params=TRUE):
@@ -125,30 +130,62 @@ def write(out_dir, cfg, duration=60.0, seed=0, params=TRUE):
         state_schema = w.register_msgdef("holohover_msgs/msg/HolohoverStateStamped", STATE_STAMPED)
 
         def msg(stamp_ns, x, y, yaw_, tilt=False):
-            q = (0.4, 0.0, math.sin(yaw_ / 2) * 0.9, math.cos(yaw_ / 2) * 0.9) if tilt else \
-                (0.0, 0.0, math.sin(yaw_ / 2), math.cos(yaw_ / 2))
-            return {"header": {"stamp": {"sec": stamp_ns // 1_000_000_000, "nanosec": stamp_ns % 1_000_000_000},
-                               "frame_id": "world"},
-                    "pose": {"position": {"x": x, "y": y, "z": 0.85},
-                             "orientation": {"x": q[0], "y": q[1], "z": q[2], "w": q[3]}}}
+            q = (
+                (0.4, 0.0, math.sin(yaw_ / 2) * 0.9, math.cos(yaw_ / 2) * 0.9)
+                if tilt
+                else (0.0, 0.0, math.sin(yaw_ / 2), math.cos(yaw_ / 2))
+            )
+            return {
+                "header": {
+                    "stamp": {"sec": stamp_ns // 1_000_000_000, "nanosec": stamp_ns % 1_000_000_000},
+                    "frame_id": "world",
+                },
+                "pose": {
+                    "position": {"x": x, "y": y, "z": 0.85},
+                    "orientation": {"x": q[0], "y": q[1], "z": q[2], "w": q[3]},
+                },
+            }
 
         for k in range(t.size):
             ns = t_ns0 + int(round(t[k] * 1e9))
-            w.write_message(cfg["topics"]["table"], schema, msg(ns, tx, ty, tyaw), log_time=ns + 7_000_000,
-                            publish_time=ns + 7_000_000)
+            w.write_message(
+                cfg["topics"]["table"],
+                schema,
+                msg(ns, tx, ty, tyaw),
+                log_time=ns + 7_000_000,
+                publish_time=ns + 7_000_000,
+            )
             yk = yaw[k] + (rng.uniform(1, 3) if flipped[k] else 0.0)
-            w.write_message(cfg["topics"]["pose"], schema, msg(ns, px[k], py[k], yk, flipped[k]),
-                            log_time=ns + 7_000_000, publish_time=ns + 7_000_000)
+            w.write_message(
+                cfg["topics"]["pose"],
+                schema,
+                msg(ns, px[k], py[k], yk, flipped[k]),
+                log_time=ns + 7_000_000,
+                publish_time=ns + 7_000_000,
+            )
             if k in state_idx:
                 vx = c * st[k, 3] - s * st[k, 4] + rng.normal(0, 0.01)
                 vy = s * st[k, 3] + c * st[k, 4] + rng.normal(0, 0.01)
-                w.write_message(cfg["topics"]["state"], state_schema,
-                                {"header": {"stamp": {"sec": ns // 1_000_000_000, "nanosec": ns % 1_000_000_000},
-                                            "frame_id": "world"},
-                                 "state_msg": {"x": px[k], "y": py[k], "v_x": vx, "v_y": vy,
-                                               "yaw": float(np.angle(np.exp(1j * yaw[k]))),
-                                               "w_z": st[k, 5] + rng.normal(0, 0.1)}},
-                                log_time=ns + 100_000, publish_time=ns + 100_000)
+                w.write_message(
+                    cfg["topics"]["state"],
+                    state_schema,
+                    {
+                        "header": {
+                            "stamp": {"sec": ns // 1_000_000_000, "nanosec": ns % 1_000_000_000},
+                            "frame_id": "world",
+                        },
+                        "state_msg": {
+                            "x": px[k],
+                            "y": py[k],
+                            "v_x": vx,
+                            "v_y": vy,
+                            "yaw": float(np.angle(np.exp(1j * yaw[k]))),
+                            "w_z": st[k, 5] + rng.normal(0, 0.1),
+                        },
+                    },
+                    log_time=ns + 100_000,
+                    publish_time=ns + 100_000,
+                )
         w.finish()
     print(f"wrote {path}: {duration:.0f} s, {len(hits)} hits, parameters {params}")
     return path

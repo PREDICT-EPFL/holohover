@@ -6,7 +6,7 @@
 
 Geometry and masses default to holohover_dial/config.yaml.
 
-Both impacts use the Walton law of holohover_simulator/identification/model.py
+Both impacts use the Walton law of holohover_simulator/identification/puck_id/model.py
 (normal restitution e, Coulomb friction mu, tangential restitution e_t), which tracks the
 puck spin w. With u_t the slip of the contact point, P_n and P_t the normal and tangential
 impulses on the puck and M_n, M_t the effective masses at the contact:

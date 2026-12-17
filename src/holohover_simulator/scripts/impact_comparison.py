@@ -56,7 +56,7 @@ def bag_dir(path):
 
 
 def read_states(path, topic):
-    """Rows (t, x, y, yaw, vx, vy, w) of `topic`, sorted, repeated stamps dropped (as identification/data.py)."""
+    """Rows (t, x, y, yaw, vx, vy, w) of `topic`, sorted, repeated stamps dropped (as identification/puck_id/data.py)."""
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=path, storage_id="mcap"), rosbag2_py.ConverterOptions("", ""))
     reader.set_filter(rosbag2_py.StorageFilter(topics=[topic]))

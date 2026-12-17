@@ -1,11 +1,10 @@
 """End to end: synthetic bag with known parameters -> segment -> fit recovers them."""
+
 import numpy as np
 import pytest
 
-import data
-import fit
-import segment
-import synthetic
+from puck_id import data
+from puck_id.flight import fit, segment, synthetic
 
 
 @pytest.fixture(scope="module")
@@ -54,8 +53,7 @@ def test_segmentation_finds_the_walls_and_impacts(synthetic_fit):
 def test_fit_recovers_the_parameters(synthetic_fit):
     out = synthetic_fit[4]
     got = {k: v["value"] for k, v in out["parameters"].items()}
-    tol = {"c_v": 0.003, "g_x": 0.001, "g_y": 0.001, "c_w": 0.02, "c_wc": 0.03,
-           "e_n": 0.005, "mu": 0.005, "e_t": 0.02}
+    tol = {"c_v": 0.003, "g_x": 0.001, "g_y": 0.001, "c_w": 0.02, "c_wc": 0.03, "e_n": 0.005, "mu": 0.005, "e_t": 0.02}
     for k, true in synthetic.TRUE.items():
         assert got[k] == pytest.approx(true, abs=tol[k]), k
     assert out["fit"]["rms_position_mm"] < 0.6  # noise is 0.3 mm per axis
@@ -63,7 +61,7 @@ def test_fit_recovers_the_parameters(synthetic_fit):
 
 
 def test_review_state(synthetic_fit, tmp_path):
-    import review
+    from puck_id.ui import review
 
     rec, walls, events, segments, out, seg_yaml, rec_seg = synthetic_fit
     seg_file = tmp_path / "segments.yaml"
@@ -113,10 +111,7 @@ def test_review_state(synthetic_fit, tmp_path):
 
 def test_windows_draw_headless(synthetic_fit, tmp_path):
     """Both windows draw frames without a display; the review handles its keys and the cursor."""
-    import gui
-    import plot
-    import review
-    import viewer
+    from puck_id.ui import gui, plot, review, viewer
 
     rec, walls, events, segments, out, seg_yaml, rec_seg = synthetic_fit
     seg_file = tmp_path / "segments.yaml"
@@ -148,16 +143,18 @@ def test_windows_draw_headless(synthetic_fit, tmp_path):
         v.fan = True
         frame(v.gui)
         for tab in (v.timeline_tab, v.summary_tab):
+
             def draw(tab=tab):
                 with gui.fullscreen("viewer"):
                     tab()
+
             frame(draw)
         v._set_segment(len(R.segments))  # wraps around
         assert v.i == 0
 
 
 def test_plots_saved(synthetic_fit, tmp_path):
-    import plot
+    from puck_id.ui import plot
 
     rec, *_, out, seg_yaml, _ = synthetic_fit
     plot.run(rec, seg_yaml, out, data.load_config(), save_dir=str(tmp_path / "plots"), segment_id=0)
